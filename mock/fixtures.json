@@ -1,0 +1,2054 @@
+{
+ "profiles": [
+  {
+   "id": "p1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "role": "ADMIN",
+   "name": "Demo Admin",
+   "email": "admin@revenex.demo"
+  },
+  {
+   "id": "p2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "role": "PRINCIPAL",
+   "name": "Demo Principal",
+   "email": "principal@revenex.demo"
+  },
+  {
+   "id": "p3",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "role": "TEACHER",
+   "name": "Demo Teacher",
+   "email": "teacher@revenex.demo"
+  },
+  {
+   "id": "p4",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "role": "ACCOUNTANT",
+   "name": "Demo Accountant",
+   "email": "accounts@revenex.demo"
+  },
+  {
+   "id": "p5",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "role": "PARENT",
+   "name": "Demo Parent Rao",
+   "email": "parent@revenex.demo"
+  },
+  {
+   "id": "p6",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "role": "PARENT",
+   "name": "Demo Parent Iyer",
+   "email": "parent2@revenex.demo"
+  }
+ ],
+ "schools": [
+  {
+   "id": "revenex_demo",
+   "name": "Revenex Demo School"
+  }
+ ],
+ "academic_sessions": [
+  {
+   "id": "demo_2026",
+   "school_id": "revenex_demo",
+   "name": "2026-27",
+   "starts_on": "2026-06-01",
+   "ends_on": "2027-03-31"
+  },
+  {
+   "id": "demo_2027",
+   "school_id": "revenex_demo",
+   "name": "2027-28",
+   "starts_on": null,
+   "ends_on": null
+  }
+ ],
+ "classes": [
+  {
+   "id": "class_9",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "grade": "9"
+  },
+  {
+   "id": "class_10",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "grade": "10"
+  }
+ ],
+ "sections": [
+  {
+   "id": "sec_9_a",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "class_id": "class_9",
+   "division": "A"
+  },
+  {
+   "id": "sec_10_a",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "class_id": "class_10",
+   "division": "A"
+  }
+ ],
+ "subjects": [
+  {
+   "id": "sub_mathematics",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "name": "Mathematics"
+  },
+  {
+   "id": "sub_science",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "name": "Science"
+  }
+ ],
+ "students": [
+  {
+   "id": "demo_student",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo_student",
+    "admissionNumber": "DEMO-001",
+    "rollNumber": 1,
+    "name": "Demo Student",
+    "classGrade": "10",
+    "division": "A",
+    "dob": "01 Jan 2011",
+    "gender": "Unspecified",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2026",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_student2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo_student2",
+    "admissionNumber": "DEMO-002",
+    "rollNumber": 1,
+    "name": "Sample Student Two",
+    "classGrade": "9",
+    "division": "A",
+    "dob": "15 Jun 2012",
+    "gender": "Female",
+    "bloodGroup": "B+",
+    "parentName": "Sample Parent",
+    "parentPhone": "9000000000",
+    "parentEmail": "",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2026",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_sec_10_a_aarav",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo_sec_10_a_aarav",
+    "admissionNumber": "DEMO-102",
+    "rollNumber": 2,
+    "name": "Aarav Sharma",
+    "classGrade": "10",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Male",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2026",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_sec_10_a_diya",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo_sec_10_a_diya",
+    "admissionNumber": "DEMO-103",
+    "rollNumber": 4,
+    "name": "Diya Patel",
+    "classGrade": "10",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Female",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2026",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_sec_10_a_vihaan",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo_sec_10_a_vihaan",
+    "admissionNumber": "DEMO-104",
+    "rollNumber": 7,
+    "name": "Vihaan Gupta",
+    "classGrade": "10",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Male",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2026",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_sec_10_a_ananya",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo_sec_10_a_ananya",
+    "admissionNumber": "DEMO-105",
+    "rollNumber": 3,
+    "name": "Ananya Iyer",
+    "classGrade": "10",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Female",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2026",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_sec_10_a_kabir",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo_sec_10_a_kabir",
+    "admissionNumber": "DEMO-106",
+    "rollNumber": 5,
+    "name": "Kabir Mehta",
+    "classGrade": "10",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Male",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2026",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_sec_10_a_myra",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo_sec_10_a_myra",
+    "admissionNumber": "DEMO-107",
+    "rollNumber": 6,
+    "name": "Myra Nair",
+    "classGrade": "10",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Female",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2026",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_sec_9_a_advait",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo_sec_9_a_advait",
+    "admissionNumber": "DEMO-92",
+    "rollNumber": 2,
+    "name": "Advait Kulkarni",
+    "classGrade": "9",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Male",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2026",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_sec_9_a_ira",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo_sec_9_a_ira",
+    "admissionNumber": "DEMO-93",
+    "rollNumber": 4,
+    "name": "Ira Deshmukh",
+    "classGrade": "9",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Female",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2026",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_sec_9_a_reyansh",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo_sec_9_a_reyansh",
+    "admissionNumber": "DEMO-94",
+    "rollNumber": 5,
+    "name": "Reyansh Joshi",
+    "classGrade": "9",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Male",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2026",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_sec_9_a_saanvi",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo_sec_9_a_saanvi",
+    "admissionNumber": "DEMO-95",
+    "rollNumber": 6,
+    "name": "Saanvi Bhatt",
+    "classGrade": "9",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Female",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2026",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_sec_9_a_arjun",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo_sec_9_a_arjun",
+    "admissionNumber": "DEMO-96",
+    "rollNumber": 3,
+    "name": "Arjun Nambiar",
+    "classGrade": "9",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Male",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2026",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_sec_9_a_zara",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo_sec_9_a_zara",
+    "admissionNumber": "DEMO-97",
+    "rollNumber": 7,
+    "name": "Zara Khan",
+    "classGrade": "9",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Female",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2026",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  }
+ ],
+ "teachers": [
+  {
+   "id": "demo_teacher",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "profile_id": "p3",
+   "payload": {
+    "id": "demo_teacher",
+    "employeeId": "DEMO-T01",
+    "name": "Demo Teacher",
+    "dob": "",
+    "department": "Mathematics",
+    "designation": "Teacher",
+    "qualification": "Demonstration faculty",
+    "email": "teacher@revenex.demo",
+    "phone": "",
+    "assignedClasses": [
+     "10-A"
+    ],
+    "subjects": [
+     "Mathematics"
+    ],
+    "weeklyPeriods": 12,
+    "attendancePercent": 0,
+    "experienceYears": 5,
+    "joiningDate": "01 Apr 2026",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  }
+ ],
+ "section_teachers": [
+  {
+   "id": "st1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "profile_id": "p3"
+  }
+ ],
+ "fee_records": [
+  {
+   "id": "demo_fee",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "student_id": "demo_student",
+   "payload": {
+    "id": "demo_fee",
+    "studentId": "demo_student",
+    "studentName": "Demo Student",
+    "classGrade": "10",
+    "division": "A",
+    "tuitionFee": 500000,
+    "examFee": 0,
+    "transportFee": 0,
+    "labLibraryFee": 0,
+    "discountScholarship": 0,
+    "totalFee": 500000,
+    "paidAmount": 0,
+    "status": "PENDING",
+    "dueDate": "30 Nov 2026",
+    "transactions": [],
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_fee2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "student_id": "demo_student2",
+   "payload": {
+    "id": "demo_fee2",
+    "studentId": "demo_student2",
+    "studentName": "Sample Student Two",
+    "classGrade": "9",
+    "division": "A",
+    "tuitionFee": 450000,
+    "examFee": 15000,
+    "transportFee": 60000,
+    "labLibraryFee": 0,
+    "discountScholarship": 25000,
+    "totalFee": 500000,
+    "paidAmount": 250000,
+    "status": "PARTIAL",
+    "dueDate": "30 Nov 2026",
+    "transactions": [
+     {
+      "id": "t1",
+      "amount": 250000,
+      "date": "10 Oct 2026",
+      "method": "UPI"
+     }
+    ],
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026",
+    "scholarshipName": "Sibling Discount"
+   }
+  }
+ ],
+ "notices": [
+  {
+   "id": "demo_notice",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "payload": {
+    "id": "demo_notice",
+    "title": "Welcome to the Supabase demo",
+    "content": "All data in this school is synthetic.",
+    "category": "CIRCULAR",
+    "publishedDate": "20 Oct 2026",
+    "authorName": "Demo Principal",
+    "authorRole": "Principal",
+    "targetAudience": "All",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_notice_2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "payload": {
+    "id": "demo_notice_2",
+    "title": "Unit Test 2 timetable published",
+    "content": "Unit Test 2 begins 1 Dec 2026.",
+    "category": "EVENT",
+    "publishedDate": "10 Nov 2026",
+    "authorName": "Demo Admin",
+    "authorRole": "Admin",
+    "targetAudience": "Students",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  }
+ ],
+ "leave_requests": [
+  {
+   "id": "leave_1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": "p3",
+   "payload": {
+    "id": "leave_1",
+    "applicantId": "p3",
+    "applicantName": "Demo Teacher",
+    "applicantRole": "TEACHER",
+    "classOrDept": "Mathematics",
+    "leaveType": "Casual",
+    "startDate": "21 Nov 2026",
+    "endDate": "22 Nov 2026",
+    "daysCount": 2,
+    "reason": "Family function.",
+    "appliedDate": "18 Nov 2026",
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "leave_0",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": "p3",
+   "payload": {
+    "id": "leave_0",
+    "applicantId": "p3",
+    "applicantName": "Demo Teacher",
+    "applicantRole": "TEACHER",
+    "classOrDept": "Mathematics",
+    "leaveType": "Sick",
+    "startDate": "3 Nov 2026",
+    "endDate": "4 Nov 2026",
+    "daysCount": 2,
+    "reason": "Fever.",
+    "appliedDate": "2 Nov 2026",
+    "status": "APPROVED",
+    "reviewerRemark": "Arrange substitution."
+   }
+  }
+ ],
+ "attendance": [
+  {
+   "id": "a1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "student_id": "demo_student",
+   "attendance_date": "17 Nov 2026",
+   "status": "PRESENT",
+   "payload": {},
+   "marked_by": "p3",
+   "session_slot": "Morning Roll Call"
+  },
+  {
+   "id": "a2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "student_id": "demo_student",
+   "attendance_date": "16 Nov 2026",
+   "status": "ABSENT",
+   "payload": {},
+   "marked_by": "p3",
+   "session_slot": "Morning Roll Call"
+  },
+  {
+   "id": "a3",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "student_id": "demo_student2",
+   "attendance_date": "17 Nov 2026",
+   "status": "PRESENT",
+   "payload": {},
+   "marked_by": "p3",
+   "session_slot": "Morning Roll Call"
+  }
+ ],
+ "marks": [
+  {
+   "id": "m1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "student_id": "demo_student",
+   "term": "Term 1",
+   "subject": "Mathematics",
+   "obtained": 82,
+   "maximum": 100,
+   "published": true,
+   "payload": {}
+  },
+  {
+   "id": "m2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "student_id": "demo_student",
+   "term": "Term 1",
+   "subject": "Science",
+   "obtained": 74,
+   "maximum": 100,
+   "published": false,
+   "payload": {}
+  }
+ ],
+ "exams": [
+  {
+   "id": "exam_1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "exam_1",
+    "title": "Term 1 Mathematics",
+    "subject": "Mathematics",
+    "classGrade": "10",
+    "division": "A",
+    "examDate": "05 Dec 2026"
+   }
+  }
+ ],
+ "assignments": [
+  {
+   "id": "demo_homework",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_homework",
+    "title": "Fractions practice",
+    "subject": "Mathematics",
+    "classGrade": "10",
+    "division": "A",
+    "teacherName": "Demo Teacher",
+    "assignedDate": "20 Oct 2026",
+    "dueDate": "23 Oct 2026",
+    "instructions": "Complete exercises."
+   }
+  }
+ ],
+ "timetables": [
+  {
+   "id": "demo_tt_mon_1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_mon_1",
+    "dayOfWeek": "Monday",
+    "periodNumber": 1,
+    "startTime": "09:00",
+    "endTime": "09:45",
+    "subject": "Mathematics",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "101",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_mon_2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_mon_2",
+    "dayOfWeek": "Monday",
+    "periodNumber": 2,
+    "startTime": "09:45",
+    "endTime": "10:30",
+    "subject": "Science",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "Lab 2",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_mon_3",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_mon_3",
+    "dayOfWeek": "Monday",
+    "periodNumber": 3,
+    "startTime": "10:45",
+    "endTime": "11:30",
+    "subject": "English",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "102",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_mon_4",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_mon_4",
+    "dayOfWeek": "Monday",
+    "periodNumber": 4,
+    "startTime": "11:30",
+    "endTime": "12:15",
+    "subject": "Social Studies",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "103",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_mon_5",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_mon_5",
+    "dayOfWeek": "Monday",
+    "periodNumber": 5,
+    "startTime": "13:15",
+    "endTime": "14:00",
+    "subject": "Hindi",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "104",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_mon_6",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_mon_6",
+    "dayOfWeek": "Monday",
+    "periodNumber": 6,
+    "startTime": "14:00",
+    "endTime": "14:45",
+    "subject": "Physical Ed",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "Ground",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_tue_1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_tue_1",
+    "dayOfWeek": "Tuesday",
+    "periodNumber": 1,
+    "startTime": "09:00",
+    "endTime": "09:45",
+    "subject": "Science",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "Lab 2",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_tue_2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_tue_2",
+    "dayOfWeek": "Tuesday",
+    "periodNumber": 2,
+    "startTime": "09:45",
+    "endTime": "10:30",
+    "subject": "English",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "102",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_tue_3",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_tue_3",
+    "dayOfWeek": "Tuesday",
+    "periodNumber": 3,
+    "startTime": "10:45",
+    "endTime": "11:30",
+    "subject": "Social Studies",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "103",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_tue_4",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_tue_4",
+    "dayOfWeek": "Tuesday",
+    "periodNumber": 4,
+    "startTime": "11:30",
+    "endTime": "12:15",
+    "subject": "Hindi",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "104",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_tue_5",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_tue_5",
+    "dayOfWeek": "Tuesday",
+    "periodNumber": 5,
+    "startTime": "13:15",
+    "endTime": "14:00",
+    "subject": "Physical Ed",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "Ground",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_tue_6",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_tue_6",
+    "dayOfWeek": "Tuesday",
+    "periodNumber": 6,
+    "startTime": "14:00",
+    "endTime": "14:45",
+    "subject": "Mathematics",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "101",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_wed_1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_wed_1",
+    "dayOfWeek": "Wednesday",
+    "periodNumber": 1,
+    "startTime": "09:00",
+    "endTime": "09:45",
+    "subject": "English",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "102",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_wed_2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_wed_2",
+    "dayOfWeek": "Wednesday",
+    "periodNumber": 2,
+    "startTime": "09:45",
+    "endTime": "10:30",
+    "subject": "Social Studies",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "103",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_wed_3",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_wed_3",
+    "dayOfWeek": "Wednesday",
+    "periodNumber": 3,
+    "startTime": "10:45",
+    "endTime": "11:30",
+    "subject": "Hindi",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "104",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_wed_4",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_wed_4",
+    "dayOfWeek": "Wednesday",
+    "periodNumber": 4,
+    "startTime": "11:30",
+    "endTime": "12:15",
+    "subject": "Physical Ed",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "Ground",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_wed_5",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_wed_5",
+    "dayOfWeek": "Wednesday",
+    "periodNumber": 5,
+    "startTime": "13:15",
+    "endTime": "14:00",
+    "subject": "Mathematics",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "101",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_wed_6",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_wed_6",
+    "dayOfWeek": "Wednesday",
+    "periodNumber": 6,
+    "startTime": "14:00",
+    "endTime": "14:45",
+    "subject": "Science",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "Lab 2",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_thu_1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_thu_1",
+    "dayOfWeek": "Thursday",
+    "periodNumber": 1,
+    "startTime": "09:00",
+    "endTime": "09:45",
+    "subject": "Social Studies",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "103",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_thu_2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_thu_2",
+    "dayOfWeek": "Thursday",
+    "periodNumber": 2,
+    "startTime": "09:45",
+    "endTime": "10:30",
+    "subject": "Hindi",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "104",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_thu_3",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_thu_3",
+    "dayOfWeek": "Thursday",
+    "periodNumber": 3,
+    "startTime": "10:45",
+    "endTime": "11:30",
+    "subject": "Physical Ed",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "Ground",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_thu_4",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_thu_4",
+    "dayOfWeek": "Thursday",
+    "periodNumber": 4,
+    "startTime": "11:30",
+    "endTime": "12:15",
+    "subject": "Mathematics",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "101",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_thu_5",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_thu_5",
+    "dayOfWeek": "Thursday",
+    "periodNumber": 5,
+    "startTime": "13:15",
+    "endTime": "14:00",
+    "subject": "Science",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "Lab 2",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_thu_6",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_thu_6",
+    "dayOfWeek": "Thursday",
+    "periodNumber": 6,
+    "startTime": "14:00",
+    "endTime": "14:45",
+    "subject": "English",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "102",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_fri_1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_fri_1",
+    "dayOfWeek": "Friday",
+    "periodNumber": 1,
+    "startTime": "09:00",
+    "endTime": "09:45",
+    "subject": "Hindi",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "104",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_fri_2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_fri_2",
+    "dayOfWeek": "Friday",
+    "periodNumber": 2,
+    "startTime": "09:45",
+    "endTime": "10:30",
+    "subject": "Physical Ed",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "Ground",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_fri_3",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_fri_3",
+    "dayOfWeek": "Friday",
+    "periodNumber": 3,
+    "startTime": "10:45",
+    "endTime": "11:30",
+    "subject": "Mathematics",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "101",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_fri_4",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_fri_4",
+    "dayOfWeek": "Friday",
+    "periodNumber": 4,
+    "startTime": "11:30",
+    "endTime": "12:15",
+    "subject": "Science",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "Lab 2",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_fri_5",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_fri_5",
+    "dayOfWeek": "Friday",
+    "periodNumber": 5,
+    "startTime": "13:15",
+    "endTime": "14:00",
+    "subject": "English",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "102",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "demo_tt_fri_6",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "id": "demo_tt_fri_6",
+    "dayOfWeek": "Friday",
+    "periodNumber": 6,
+    "startTime": "14:00",
+    "endTime": "14:45",
+    "subject": "Social Studies",
+    "teacherName": "Demo Teacher",
+    "roomNumber": "103",
+    "classGrade": "10",
+    "division": "A",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  }
+ ],
+ "audit_logs": [
+  {
+   "id": "log1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "actor_id": "p1",
+   "action": "INSERT",
+   "table_name": "notices",
+   "record_id": "demo_notice",
+   "created_at": "2026-11-17T10:00:00Z"
+  },
+  {
+   "id": "log2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "actor_id": "p3",
+   "action": "UPDATE",
+   "table_name": "attendance",
+   "record_id": "a1",
+   "created_at": "2026-11-17T09:00:00Z"
+  },
+  {
+   "id": "log3",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "actor_id": "p1",
+   "action": "INSERT",
+   "table_name": "students",
+   "record_id": "stu_2",
+   "created_at": "2026-11-16T08:30:00Z"
+  }
+ ],
+ "events": [
+  {
+   "id": "demo_event_1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": null,
+   "payload": {
+    "id": "demo_event_1",
+    "title": "Annual Sports Day",
+    "description": "Track and field events, all grades.",
+    "date": "12 Dec 2026",
+    "time": "09:00",
+    "location": "Main Ground",
+    "category": "SPORTS",
+    "organizer": "Demo Principal"
+   }
+  },
+  {
+   "id": "demo_event_2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": null,
+   "payload": {
+    "id": "demo_event_2",
+    "title": "Parent Teacher Meet",
+    "description": "Term 1 progress discussion.",
+    "date": "19 Dec 2026",
+    "time": "10:00",
+    "location": "Classroom Block B",
+    "category": "MEETING",
+    "organizer": "Demo Admin"
+   }
+  },
+  {
+   "id": "demo_event_3",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": null,
+   "payload": {
+    "id": "demo_event_3",
+    "title": "Science Exhibition",
+    "description": "Student projects open to parents.",
+    "date": "09 Jan 2027",
+    "time": "11:00",
+    "location": "Physics Lab",
+    "category": "ACADEMIC",
+    "organizer": "Demo Teacher"
+   }
+  },
+  {
+   "id": "demo_event_4",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": null,
+   "payload": {
+    "id": "demo_event_4",
+    "title": "Winter Break",
+    "description": "School closed.",
+    "date": "25 Dec 2026",
+    "time": "-",
+    "location": "-",
+    "category": "HOLIDAY",
+    "organizer": "Demo Admin"
+   }
+  }
+ ],
+ "study_materials": [
+  {
+   "id": "demo_mat_1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "title": "Quadratic equations worksheet",
+    "subject": "Mathematics",
+    "classGrade": "10",
+    "chapter": "Ch 4",
+    "teacherName": "Demo Teacher",
+    "uploadDate": "18 Oct 2026",
+    "fileType": "PDF",
+    "fileSize": "1.2 MB",
+    "description": "Practice set A.",
+    "id": "demo_mat_1"
+   }
+  },
+  {
+   "id": "demo_mat_2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "payload": {
+    "title": "Light - reflection notes",
+    "subject": "Science",
+    "classGrade": "10",
+    "chapter": "Ch 10",
+    "teacherName": "Demo Teacher",
+    "uploadDate": "21 Oct 2026",
+    "fileType": "PDF",
+    "fileSize": "2.4 MB",
+    "description": "NCERT summary.",
+    "id": "demo_mat_2"
+   }
+  },
+  {
+   "id": "demo_mat_3",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "payload": {
+    "title": "India and the world map work",
+    "subject": "Social Studies",
+    "classGrade": "9",
+    "chapter": "Ch 3",
+    "teacherName": "Demo Teacher",
+    "uploadDate": "24 Oct 2026",
+    "fileType": "PDF",
+    "fileSize": "3.1 MB",
+    "description": "Map practice sheet.",
+    "id": "demo_mat_3"
+   }
+  },
+  {
+   "id": "demo_mat_4",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "payload": {
+    "title": "Grammar tenses drill",
+    "subject": "English",
+    "classGrade": "9",
+    "chapter": "Unit 5",
+    "teacherName": "Demo Teacher",
+    "uploadDate": "26 Oct 2026",
+    "fileType": "DOCX",
+    "fileSize": "0.4 MB",
+    "description": "Class exercise.",
+    "id": "demo_mat_4"
+   }
+  }
+ ],
+ "notifications": [
+  {
+   "id": "11111111-1111-4111-8111-111111111101",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "recipient_id": "p2",
+   "title": "Leave request pending",
+   "message": "Demo Teacher applied for casual leave on 27 Oct.",
+   "category": "LEAVE",
+   "is_read": false,
+   "created_at": "2026-10-26T09:30:00Z"
+  },
+  {
+   "id": "11111111-1111-4111-8111-111111111102",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "recipient_id": "p2",
+   "title": "Fee payment received",
+   "message": "Receipt RCP-2026-0001 recorded for Sample Student Two.",
+   "category": "FEES",
+   "is_read": false,
+   "created_at": "2026-10-25T09:10:00Z"
+  },
+  {
+   "id": "11111111-1111-4111-8111-111111111103",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "recipient_id": "p2",
+   "title": "Homework overdue reminder",
+   "message": "2 submissions pending for Fractions practice.",
+   "category": "ACADEMICS",
+   "is_read": true,
+   "created_at": "2026-10-24T09:45:00Z"
+  },
+  {
+   "id": "11111111-1111-4111-8111-111111111104",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "recipient_id": "p2",
+   "title": "Transport route update",
+   "message": "Route R2 pickup shifted by 10 minutes.",
+   "category": "TRANSPORT",
+   "is_read": true,
+   "created_at": "2026-10-23T09:15:00Z"
+  },
+  {
+   "id": "11111111-1111-4111-8111-111111111105",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "recipient_id": "p2",
+   "title": "Library book overdue",
+   "message": "1 book overdue for Demo Student.",
+   "category": "LIBRARY",
+   "is_read": false,
+   "created_at": "2026-10-22T09:05:00Z"
+  },
+  {
+   "id": "11111111-1111-4111-8111-111111111106",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "recipient_id": "p2",
+   "title": "Notice published",
+   "message": "Unit Test notice published to all classes.",
+   "category": "NOTICES",
+   "is_read": true,
+   "created_at": "2026-10-21T09:55:00Z"
+  }
+ ],
+ "razorpay_orders": [
+  {
+   "id": "aaaaaaaa-1111-4111-8111-111111111111",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "fee_id": "demo_fee2",
+   "payer_id": "p6",
+   "amount": 150000,
+   "currency": "INR",
+   "key_id": "rzp_test_DEMOFIXTUREKEY",
+   "provider_order_id": "order_DEMO001",
+   "status": "paid",
+   "created_at": "2026-10-25T09:05:00Z"
+  },
+  {
+   "id": "aaaaaaaa-2222-4222-8222-222222222222",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "fee_id": "demo_fee2",
+   "payer_id": "p6",
+   "amount": 100000,
+   "currency": "INR",
+   "key_id": "rzp_test_DEMOFIXTUREKEY",
+   "provider_order_id": "order_DEMO002",
+   "status": "paid",
+   "created_at": "2026-11-02T11:40:00Z"
+  }
+ ],
+ "fee_payment_receipts": [
+  {
+   "id": "bbbbbbbb-1111-4111-8111-111111111111",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "order_id": "aaaaaaaa-1111-4111-8111-111111111111",
+   "payment_id": "pay_DEMO001",
+   "receipt_no": "RCP-2026-0001",
+   "amount": 150000,
+   "created_at": "2026-10-25T09:06:00Z"
+  },
+  {
+   "id": "bbbbbbbb-2222-4222-8222-222222222222",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "order_id": "aaaaaaaa-2222-4222-8222-222222222222",
+   "payment_id": "pay_DEMO002",
+   "receipt_no": "RCP-2026-0002",
+   "amount": 100000,
+   "created_at": "2026-11-02T11:41:00Z"
+  }
+ ],
+ "file_metadata": [
+  {
+   "id": "cccccccc-1111-4111-8111-111111111111",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": "p3",
+   "object_path": "revenex_demo/demo_2026/p3/cccccccc-1111-4111-8111-111111111111",
+   "name": "term1-question-paper.pdf",
+   "mime_type": "application/pdf",
+   "size_bytes": 482133
+  },
+  {
+   "id": "cccccccc-2222-4222-8222-222222222222",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": "p1",
+   "object_path": "revenex_demo/demo_2026/p1/cccccccc-2222-4222-8222-222222222222",
+   "name": "sports-day-circular.pdf",
+   "mime_type": "application/pdf",
+   "size_bytes": 220411
+  },
+  {
+   "id": "cccccccc-3333-4333-8333-333333333333",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": "p2",
+   "object_path": "revenex_demo/demo_2026/p2/cccccccc-3333-4333-8333-333333333333",
+   "name": "grade-10-photo.jpg",
+   "mime_type": "image/jpeg",
+   "size_bytes": 1834521
+  },
+  {
+   "id": "cccccccc-4444-4444-8444-444444444444",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": "p1",
+   "object_path": "revenex_demo/demo_2026/p1/cccccccc-4444-4444-8444-444444444444",
+   "name": "fee-structure-2026.xlsx",
+   "mime_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+   "size_bytes": 91230
+  }
+ ],
+ "parent_student_links": [
+  {
+   "id": "link_p5_demo_student",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "parent_id": "p5",
+   "student_id": "demo_student"
+  },
+  {
+   "id": "link_p6_demo_student2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "parent_id": "p6",
+   "student_id": "demo_student2"
+  }
+ ],
+ "inventory": [
+  {
+   "id": "demo_inv_1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": null,
+   "payload": {
+    "id": "demo_inv_1",
+    "itemName": "Dell Latitude 5420 laptops",
+    "category": "IT Equipment",
+    "location": "Computer Lab",
+    "quantity": 24,
+    "condition": "Good",
+    "purchaseDate": "Jun 2023",
+    "estimatedValue": 96000000
+   }
+  },
+  {
+   "id": "demo_inv_2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": null,
+   "payload": {
+    "id": "demo_inv_2",
+    "itemName": "Digital projectors",
+    "category": "AV Equipment",
+    "location": "Classroom Block A",
+    "quantity": 10,
+    "condition": "Good",
+    "purchaseDate": "Jan 2024",
+    "estimatedValue": 35000000
+   }
+  },
+  {
+   "id": "demo_inv_3",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": null,
+   "payload": {
+    "id": "demo_inv_3",
+    "itemName": "Football kits",
+    "category": "Sports",
+    "location": "Sports Room",
+    "quantity": 15,
+    "condition": "Fair",
+    "purchaseDate": "Aug 2022",
+    "estimatedValue": 900000
+   }
+  },
+  {
+   "id": "demo_inv_4",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": null,
+   "payload": {
+    "id": "demo_inv_4",
+    "itemName": "Chemistry glassware set",
+    "category": "Lab",
+    "location": "Chemistry Lab",
+    "quantity": 8,
+    "condition": "Needs repair",
+    "purchaseDate": "Mar 2021",
+    "estimatedValue": 2400000
+   }
+  }
+ ],
+ "transport_routes": [
+  {
+   "id": "demo_route_1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": null,
+   "payload": {
+    "id": "demo_route_1",
+    "routeNumber": "R1",
+    "routeName": "North Loop",
+    "vehicleNumber": "MH-12-DM-1001",
+    "driverName": "Demo Driver One",
+    "driverPhone": "+91 90000 00001",
+    "totalCapacity": 40,
+    "assignedStudents": 32,
+    "stops": [
+     "Sector 5",
+     "Sector 8",
+     "School Gate"
+    ],
+    "pickupStartTime": "07:15",
+    "dropStartTime": "15:40",
+    "monthlyFare": 120000
+   }
+  },
+  {
+   "id": "demo_route_2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": null,
+   "payload": {
+    "id": "demo_route_2",
+    "routeNumber": "R2",
+    "routeName": "East Loop",
+    "vehicleNumber": "MH-12-DM-1002",
+    "driverName": "Demo Driver Two",
+    "driverPhone": "+91 90000 00002",
+    "totalCapacity": 35,
+    "assignedStudents": 29,
+    "stops": [
+     "Lake Road",
+     "Market Square",
+     "School Gate"
+    ],
+    "pickupStartTime": "07:25",
+    "dropStartTime": "15:50",
+    "monthlyFare": 135000
+   }
+  },
+  {
+   "id": "demo_route_3",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": null,
+   "payload": {
+    "id": "demo_route_3",
+    "routeNumber": "R3",
+    "routeName": "South Loop",
+    "vehicleNumber": "MH-12-DM-1003",
+    "driverName": "Demo Driver Three",
+    "driverPhone": "+91 90000 00003",
+    "totalCapacity": 30,
+    "assignedStudents": 12,
+    "stops": [
+     "Garden Colony",
+     "School Gate"
+    ],
+    "pickupStartTime": "07:35",
+    "dropStartTime": "16:00",
+    "monthlyFare": 110000
+   }
+  }
+ ],
+ "library_books": [
+  {
+   "id": "demo_book_1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": null,
+   "payload": {
+    "id": "demo_book_1",
+    "title": "The Time Machine",
+    "author": "H. G. Wells",
+    "isbn": "9780141439976",
+    "category": "Fiction",
+    "totalCopies": 4,
+    "availableCopies": 2,
+    "shelfLocation": "FIC-A1",
+    "issuedCount": 9
+   }
+  },
+  {
+   "id": "demo_book_2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": null,
+   "payload": {
+    "id": "demo_book_2",
+    "title": "A Brief History of Time",
+    "author": "Stephen Hawking",
+    "isbn": "9780553380163",
+    "category": "Science",
+    "totalCopies": 3,
+    "availableCopies": 0,
+    "shelfLocation": "SCI-B2",
+    "issuedCount": 14
+   }
+  },
+  {
+   "id": "demo_book_3",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": null,
+   "payload": {
+    "id": "demo_book_3",
+    "title": "Wings of Fire",
+    "author": "A. P. J. Abdul Kalam",
+    "isbn": "9788173711466",
+    "category": "Biography",
+    "totalCopies": 5,
+    "availableCopies": 3,
+    "shelfLocation": "BIO-C3",
+    "issuedCount": 21
+   }
+  },
+  {
+   "id": "demo_book_4",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": null,
+   "payload": {
+    "id": "demo_book_4",
+    "title": "NCERT Mathematics Class 10",
+    "author": "NCERT",
+    "isbn": "9788174506344",
+    "category": "Textbook",
+    "totalCopies": 30,
+    "availableCopies": 30,
+    "shelfLocation": "TXT-M10",
+    "issuedCount": 0
+   }
+  },
+  {
+   "id": "demo_book_5",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "owner_id": null,
+   "payload": {
+    "id": "demo_book_5",
+    "title": "Harry Potter and the Philosopher's Stone",
+    "author": "J. K. Rowling",
+    "isbn": "9780747532699",
+    "category": "Fiction",
+    "totalCopies": 6,
+    "availableCopies": 1,
+    "shelfLocation": "FIC-A2",
+    "issuedCount": 38
+   }
+  }
+ ],
+ "expenses": [
+  {
+   "id": "exp_m1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "payload": {
+    "id": "exp_m1",
+    "date": "2026-11-04",
+    "category": "SUPPLIES",
+    "paidTo": "Sharma Stationery Mart",
+    "amountPaise": 185000,
+    "note": "Classroom chalk, chart paper, registers",
+    "recordedBy": "Demo Admin",
+    "recordedAt": "2026-11-04T10:30:00+05:30"
+   }
+  },
+  {
+   "id": "exp_m2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "payload": {
+    "id": "exp_m2",
+    "date": "2026-11-09",
+    "category": "REPAIRS",
+    "paidTo": "City Plumbing Services",
+    "amountPaise": 340000,
+    "note": "Washroom pipe repair, Block B",
+    "recordedBy": "Demo Admin",
+    "recordedAt": "2026-11-09T15:12:00+05:30"
+   }
+  },
+  {
+   "id": "exp_m3",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "payload": {
+    "id": "exp_m3",
+    "date": "2026-10-21",
+    "category": "UTILITIES",
+    "paidTo": "MSEB Electricity",
+    "amountPaise": 1265000,
+    "note": "October electricity bill",
+    "recordedBy": "Demo Admin",
+    "recordedAt": "2026-10-21T09:05:00+05:30"
+   }
+  }
+ ],
+ "school_profile": [
+  {
+   "school_id": "revenex_demo",
+   "payload": {
+    "address": "12 Demo Road, Pune 411001",
+    "phone": "020-0000 0000",
+    "email": "info@revenex.demo",
+    "website": ""
+   }
+  }
+ ],
+ "pta_members": [
+  {
+   "id": "ptam_demo1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "payload": {
+    "name": "Demo Member One",
+    "role": "President",
+    "phone": "90000 00001",
+    "email": "",
+    "note": ""
+   }
+  },
+  {
+   "id": "ptam_demo2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "payload": {
+    "name": "Demo Member Two",
+    "role": "Teacher Representative",
+    "phone": "",
+    "email": "member2@revenex.demo",
+    "note": ""
+   }
+  }
+ ],
+ "pta_meetings": [
+  {
+   "id": "ptag_demo1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "payload": {
+    "title": "Term 1 general meeting",
+    "date": "2026-09-15",
+    "agenda": "Fee discussion, annual day planning",
+    "minutes": "Approved annual day budget discussion for next meeting.",
+    "status": "HELD"
+   }
+  }
+ ]
+}
