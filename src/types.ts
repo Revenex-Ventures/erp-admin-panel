@@ -1,0 +1,211 @@
+// Types mirroring the Revenex ERP schema (supabase/migrations in the Android repo).
+// Payload shapes match the Android Models.kt and supabase/seed.sql.
+
+export type ErpRole =
+  | 'PRINCIPAL' | 'ADMIN' | 'ACCOUNTANT' | 'TEACHER' | 'CLASS_TEACHER'
+  | 'PARENT' | 'STUDENT' | 'TRANSPORT_MANAGER' | 'LIBRARIAN';
+
+export interface Profile {
+  id: string; // auth user uuid
+  school_id: string;
+  session_id: string;
+  role: ErpRole;
+  name: string;
+  email: string;
+  deactivated_at?: string | null;
+}
+
+export interface School { id: string; name: string; }
+export interface AcademicSession { id: string; school_id: string; name: string; starts_on?: string | null; ends_on?: string | null; }
+export interface SchoolProfile { school_id: string; payload: { address?: string; phone?: string; email?: string; website?: string } }
+export interface PtaMember { id: string; school_id: string; session_id: string; payload: { name: string; role?: string; phone?: string; email?: string; note?: string } }
+export interface PtaMeeting { id: string; school_id: string; session_id: string; payload: { title: string; date?: string; agenda?: string; minutes?: string; status?: string } }
+export interface Klass { id: string; school_id: string; session_id: string; grade: string; }
+export interface Section { id: string; school_id: string; session_id: string; class_id: string; division: string; }
+export interface SectionTeacher { id: string; school_id: string; session_id: string; section_id: string; profile_id: string; }
+export interface Subject { id: string; school_id: string; session_id: string; name: string; }
+export interface Timetable {
+  id: string; school_id: string; session_id: string; section_id: string;
+  payload: {
+    id?: string; dayOfWeek?: string; periodNumber?: number; startTime?: string; endTime?: string;
+    subject?: string; teacherName?: string; roomNumber?: string; classGrade?: string; division?: string;
+    [k: string]: unknown;
+  };
+}
+
+export interface StudentPayload {
+  id: string; admissionNumber: string; rollNumber: number; name: string;
+  classGrade: string; division: string; dob: string; gender: string; bloodGroup: string;
+  parentName: string; parentPhone: string; parentEmail: string; address: string;
+  admissionDate: string; attendancePercent: number; feeStatus?: string; feePendingAmount?: number;
+  status?: string; rank?: number; gpa?: number; avatarColorHex?: string;
+  schoolId: string; sessionId: string;
+  [k: string]: unknown;
+}
+export interface Student {
+  id: string; school_id: string; session_id: string; section_id: string;
+  profile_id: string | null; payload: StudentPayload;
+}
+
+export interface TeacherPayload {
+  id: string; employeeId: string; name: string; dob: string; department: string;
+  designation: string; qualification: string; email: string; phone: string;
+  assignedClasses: string[]; subjects: string[]; weeklyPeriods: number;
+  attendancePercent: number; experienceYears: number; joiningDate: string;
+  schoolId: string; sessionId: string;
+  [k: string]: unknown;
+}
+export interface Teacher {
+  id: string; school_id: string; session_id: string; profile_id: string; payload: TeacherPayload;
+}
+
+export interface FeeTransaction { id?: string; amount?: number; date?: string; method?: string; reference?: string; [k: string]: unknown; }
+export interface FeePayload {
+  id?: string; studentId: string; studentName: string; classGrade: string; division: string;
+  tuitionFee: number; examFee: number; transportFee: number; labLibraryFee: number;
+  discountScholarship: number; totalFee: number; paidAmount: number;
+  scholarshipName?: string;
+  status: 'PAID' | 'PARTIAL' | 'PENDING' | string;
+  dueDate: string; transactions?: FeeTransaction[];
+  schoolId?: string; sessionId?: string;
+  [k: string]: unknown;
+}
+export interface FeeRecord {
+  id: string; school_id: string; session_id: string; section_id: string; student_id: string; payload: FeePayload;
+}
+
+export type NoticeCategory = 'CIRCULAR' | 'URGENT' | 'EXAM' | 'HOLIDAY' | 'EVENT' | 'SPORTS';
+export interface NoticePayload {
+  id?: string; title: string; content: string; category: NoticeCategory;
+  publishedDate: string; authorName: string; authorRole: string; targetAudience: string;
+  schoolId?: string; sessionId?: string;
+  [k: string]: unknown;
+}
+export interface Notice { id: string; school_id: string; session_id: string; payload: NoticePayload; }
+
+export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export interface LeavePayload {
+  id?: string; applicantId?: string; applicantName?: string; applicantRole?: ErpRole | string;
+  classOrDept?: string; leaveType?: string; startDate?: string; endDate?: string; daysCount?: number;
+  reason?: string; appliedDate?: string; status: LeaveStatus; approverRemark?: string;
+  [k: string]: unknown;
+}
+export interface LeaveRequest { id: string; school_id: string; session_id: string; owner_id: string; payload: LeavePayload; }
+
+export interface AttendanceRow {
+  id: string; school_id: string; session_id: string; section_id: string; student_id: string;
+  attendance_date: string; session_slot: string;
+  status: 'PRESENT' | 'ABSENT' | 'LATE' | 'LEAVE' | 'EXCUSED';
+  payload: Record<string, unknown>; marked_by: string;
+}
+
+export interface MarkRow {
+  id: string; school_id: string; session_id: string; section_id: string; student_id: string;
+  term: string; subject: string; obtained: number; maximum: number; published: boolean;
+  payload: Record<string, unknown>;
+}
+
+export interface AssignmentPayload {
+  id?: string; title?: string; subject?: string; classGrade?: string; division?: string;
+  teacherName?: string; assignedDate?: string; dueDate?: string; instructions?: string;
+  [k: string]: unknown;
+}
+export interface Assignment { id: string; school_id: string; session_id: string; section_id: string; payload: AssignmentPayload; }
+
+export interface ExamPayload {
+  id?: string; title?: string; subject?: string; classGrade?: string; division?: string;
+  examDate?: string; startTime?: string; endTime?: string; totalMarks?: number; [k: string]: unknown;
+}
+export interface Exam { id: string; school_id: string; session_id: string; section_id: string; payload: ExamPayload; }
+
+export interface AuditLog {
+  id: string; school_id: string; session_id: string; actor_id: string | null;
+  action: string; table_name: string; record_id: string; created_at: string;
+}
+
+export interface ParentStudentLink {
+  id: string; school_id: string; session_id: string; parent_id: string; student_id: string;
+}
+
+// Admin-accounts edge function actions (supabase/functions/admin-accounts).
+export type AccountRole = 'PRINCIPAL' | 'ADMIN' | 'ACCOUNTANT' | 'TEACHER' | 'CLASS_TEACHER' | 'PARENT';
+export interface CreateAccountInput {
+  action: 'create';
+  role: AccountRole;
+  name: string;
+  email: string;
+  password?: string;
+  department?: string;
+  designation?: string;
+  qualification?: string;
+  phone?: string;
+  sectionIds?: string[];
+  subjects?: string[];
+  studentId?: string; // for PARENT accounts: link to this student
+}
+export interface AdminAccountResult {
+  ok: boolean;
+  userId?: string;
+  temporaryPassword?: string;
+  error?: string;
+}
+
+export interface EventPayload {
+  id?: string; schoolId?: string;
+  title?: string; description?: string; date?: string; time?: string;
+  location?: string; category?: string; organizer?: string;
+}
+export interface SchoolEvent { id: string; school_id: string; session_id: string; payload: EventPayload; }
+
+export interface StudyMaterialPayload {
+  title?: string; subject?: string; classGrade?: string; chapter?: string;
+  teacherName?: string; uploadDate?: string; fileType?: string; fileSize?: string; description?: string;
+}
+export interface StudyMaterial { id: string; school_id: string; session_id: string; section_id: string; payload: StudyMaterialPayload; }
+
+export interface ErpNotification {
+  id: string; school_id: string; session_id: string; recipient_id: string;
+  title: string; message: string; category: string; is_read: boolean; created_at: string;
+}
+
+export interface RazorpayOrder {
+  id: string; school_id: string; session_id: string; fee_id: string; payer_id: string;
+  amount: number; currency: string; provider_order_id?: string; status: string; created_at: string;
+}
+export interface FeeReceipt {
+  id: string; school_id: string; session_id: string; order_id: string;
+  payment_id: string; receipt_no: string; amount: number; created_at: string;
+}
+
+export interface FileMeta {
+  id: string; school_id: string; session_id: string; owner_id: string;
+  object_path: string; name: string; mime_type: string; size_bytes: number;
+}
+
+export interface InventoryPayload {
+  id?: string; schoolId?: string;
+  itemName?: string; category?: string; location?: string; quantity?: number;
+  condition?: string; purchaseDate?: string; estimatedValue?: number;
+}
+export interface InventoryAsset { id: string; school_id: string; session_id: string; payload: InventoryPayload; }
+
+export interface TransportPayload {
+  routeNumber?: string; routeName?: string; vehicleNumber?: string; driverName?: string;
+  driverPhone?: string; totalCapacity?: number; assignedStudents?: number; stops?: string[];
+  pickupStartTime?: string; dropStartTime?: string; monthlyFare?: number;
+}
+export interface TransportRoute { id: string; school_id: string; session_id: string; payload: TransportPayload; }
+
+export interface LibraryPayload {
+  id?: string; schoolId?: string;
+  title?: string; author?: string; isbn?: string; category?: string;
+  totalCopies?: number; availableCopies?: number; shelfLocation?: string; issuedCount?: number;
+}
+export interface LibraryBook { id: string; school_id: string; session_id: string; payload: LibraryPayload; }
+
+export type ExpenseCategory = 'SUPPLIES' | 'REPAIRS' | 'UTILITIES' | 'SALARY' | 'TRANSPORT' | 'EVENTS' | 'OTHER';
+export interface ExpensePayload {
+  id?: string; date: string; category: ExpenseCategory; paidTo: string;
+  amountPaise: number; note?: string; recordedBy?: string; recordedAt?: string;
+}
+export interface Expense { id: string; school_id: string; session_id: string; payload: ExpensePayload; }

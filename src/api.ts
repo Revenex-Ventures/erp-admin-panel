@@ -1,0 +1,588 @@
+import { supabase } from './supabase';
+import type { Expense, PtaMember, PtaMeeting, SchoolProfile,
+  AdminAccountResult, Assignment, AttendanceRow, AuditLog, CreateAccountInput, ErpNotification, Exam,
+  FeeReceipt, FeeRecord, FileMeta, InventoryAsset, Klass, LeaveRequest, LibraryBook, MarkRow, Notice,
+  ParentStudentLink, Profile, RazorpayOrder, School, SchoolEvent, Section, SectionTeacher,
+  Student, StudyMaterial, Subject, Teacher, Timetable, TransportRoute,
+} from './types';
+
+// Every query is scoped by RLS to the caller's school/session; the filters below
+// mirror that scoping so results stay predictable and cheap.
+
+export interface Ctx { schoolId: string; sessionId: string; }
+
+function scoped(table: string, ctx: Ctx) {
+  return supabase.from(table).select('*').eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId);
+}
+
+export async function listClasses(ctx: Ctx): Promise<Klass[]> {
+  const { data, error } = await scoped('classes', ctx).order('grade');
+  if (error) throw error;
+  return (data ?? []) as Klass[];
+}
+
+export async function listSections(ctx: Ctx): Promise<Section[]> {
+  const { data, error } = await scoped('sections', ctx).order('id');
+  if (error) throw error;
+  return (data ?? []) as Section[];
+}
+
+export async function listSubjects(ctx: Ctx): Promise<Subject[]> {
+  const { data, error } = await scoped('subjects', ctx).order('name');
+  if (error) throw error;
+  return (data ?? []) as Subject[];
+}
+
+export async function listStudents(ctx: Ctx): Promise<Student[]> {
+  const { data, error } = await scoped('students', ctx).order('id').limit(2000);
+  if (error) throw error;
+  return (data ?? []) as Student[];
+}
+
+export async function listTeachers(ctx: Ctx): Promise<Teacher[]> {
+  const { data, error } = await scoped('teachers', ctx).order('id').limit(1000);
+  if (error) throw error;
+  return (data ?? []) as Teacher[];
+}
+
+export async function listStaffProfiles(ctx: Ctx): Promise<Profile[]> {
+  const { data, error } = await scoped('profiles', ctx)
+    .in('role', ['PRINCIPAL', 'ADMIN', 'ACCOUNTANT', 'TEACHER', 'CLASS_TEACHER', 'TRANSPORT_MANAGER', 'LIBRARIAN', 'PARENT'])
+    .order('name').limit(1000);
+  if (error) throw error;
+  return (data ?? []) as Profile[];
+}
+
+export async function listFeeRecords(ctx: Ctx): Promise<FeeRecord[]> {
+  const { data, error } = await scoped('fee_records', ctx).order('id').limit(2000);
+  if (error) throw error;
+  return (data ?? []) as FeeRecord[];
+}
+
+export async function listNotices(ctx: Ctx): Promise<Notice[]> {
+  const { data, error } = await scoped('notices', ctx).order('id').limit(500);
+  if (error) throw error;
+  return (data ?? []) as Notice[];
+}
+
+export async function listLeaves(ctx: Ctx): Promise<LeaveRequest[]> {
+  const { data, error } = await scoped('leave_requests', ctx).order('id').limit(500);
+  if (error) throw error;
+  return (data ?? []) as LeaveRequest[];
+}
+
+export async function listAttendance(ctx: Ctx): Promise<AttendanceRow[]> {
+  const { data, error } = await scoped('attendance', ctx).limit(5000);
+  if (error) throw error;
+  return (data ?? []) as AttendanceRow[];
+}
+
+// Roll-call slot shared with the Android app; admin marking lands in the same
+// daily record a class teacher would produce (migration 0004 shape).
+export const ATTENDANCE_SLOT = 'Morning Roll Call';
+
+export async function listAttendanceFor(ctx: Ctx, sectionId: string, date: string): Promise<AttendanceRow[]> {
+  const { data, error } = await scoped('attendance', ctx)
+    .eq('section_id', sectionId).eq('attendance_date', date).eq('session_slot', ATTENDANCE_SLOT);
+  if (error) throw error;
+  return (data ?? []) as AttendanceRow[];
+}
+
+// Library / inventory / events: the app's own RLS lets staff insert and update
+// (no delete grant exists, so the panel offers add/edit only, never delete).
+export async function saveLibraryBook(book: LibraryBook) {
+  const { error } = await supabase.from('library_books').upsert(book);
+  if (error) throw error;
+}
+
+export async function saveInventoryAsset(asset: InventoryAsset) {
+  const { error } = await supabase.from('inventory').upsert(asset);
+  if (error) throw error;
+}
+
+export async function saveEvent(event: SchoolEvent) {
+  const { error } = await supabase.from('events').upsert(event);
+  if (error) throw error;
+}
+
+export async function listSectionAttendance(ctx: Ctx, sectionId: string): Promise<AttendanceRow[]> {
+  const { data, error } = await scoped('attendance', ctx).eq('section_id', sectionId).limit(5000);
+  if (error) throw error;
+  return (data ?? []) as AttendanceRow[];
+}
+
+export async function saveAttendance(
+  ctx: Ctx,
+  sectionId: string,
+  date: string,
+  records: { student: Student; status: 'PRESENT' | 'ABSENT' }[],
+) {
+  // Same row shape and id convention as the Android app (SupabaseDataSource.saveRollCall),
+  // so panel and app read each other's roll calls. Upsert on the natural key lets the
+  // admin correct a roll call already marked from the app without duplicating rows.
+  const rows = records.map(({ student, status }) => ({
+    id: `${student.id}_${ctx.sessionId}_${date}_${ATTENDANCE_SLOT}`,
+    school_id: ctx.schoolId,
+    session_id: ctx.sessionId,
+    section_id: sectionId,
+    student_id: student.id,
+    attendance_date: date,
+    session_slot: ATTENDANCE_SLOT,
+    status,
+    payload: {
+      studentId: student.id,
+      studentName: student.payload.name,
+      rollNumber: student.payload.rollNumber ?? 0,
+      status,
+      remark: '',
+    },
+  }));
+  if (!rows.length) return;
+  const { error } = await supabase.from('attendance')
+    .upsert(rows, { onConflict: 'student_id,session_id,attendance_date,session_slot' });
+  if (error) throw error;
+}
+
+export async function listMarks(ctx: Ctx): Promise<MarkRow[]> {
+  const { data, error } = await scoped('marks', ctx).limit(5000);
+  if (error) throw error;
+  return (data ?? []) as MarkRow[];
+}
+
+export async function listAssignments(ctx: Ctx): Promise<Assignment[]> {
+  const { data, error } = await scoped('assignments', ctx).limit(1000);
+  if (error) throw error;
+  return (data ?? []) as Assignment[];
+}
+
+export async function listExams(ctx: Ctx): Promise<Exam[]> {
+  const { data, error } = await scoped('exams', ctx).limit(1000);
+  if (error) throw error;
+  return (data ?? []) as Exam[];
+}
+
+export async function listTimetables(ctx: Ctx): Promise<Timetable[]> {
+  const { data, error } = await scoped('timetables', ctx).limit(2000);
+  if (error) throw error;
+  return (data ?? []) as Timetable[];
+}
+
+export async function listAuditLogs(ctx: Ctx, limit = 300): Promise<AuditLog[]> {
+  const { data, error } = await scoped('audit_logs', ctx).order('created_at', { ascending: false }).limit(limit);
+  if (error) throw error;
+  return (data ?? []) as AuditLog[];
+}
+
+export async function listSectionTeachers(ctx: Ctx): Promise<SectionTeacher[]> {
+  const { data, error } = await scoped('section_teachers', ctx).limit(1000);
+  if (error) throw error;
+  return (data ?? []) as SectionTeacher[];
+}
+
+// ---- writes (enabled by supabase/migrations/202611180009_admin_panel.sql) ----
+
+export async function enrollStudent(sectionId: string, studentId: string, payload: Record<string, unknown>, feeAmountPaise: number) {
+  const { error } = await supabase.rpc('enroll_student', {
+    p_id: studentId, p_section: sectionId, p_payload: payload, p_fee_amount: feeAmountPaise,
+  });
+  if (error) throw error;
+}
+
+export async function updateStudent(student: Student, payload: Student['payload']) {
+  const { error } = await supabase.from('students').update({ payload }).eq('id', student.id)
+    .eq('school_id', student.school_id).eq('session_id', student.session_id);
+  if (error) throw error;
+}
+
+export async function removeStudent(student: Student) {
+  const { error } = await supabase.from('students').delete().eq('id', student.id)
+    .eq('school_id', student.school_id).eq('session_id', student.session_id);
+  if (error) throw error;
+}
+
+export async function updateTeacher(teacher: Teacher, payload: Teacher['payload']) {
+  const { error } = await supabase.from('teachers').update({ payload }).eq('id', teacher.id)
+    .eq('school_id', teacher.school_id).eq('session_id', teacher.session_id);
+  if (error) throw error;
+}
+
+export async function saveClass(ctx: Ctx, id: string, grade: string) {
+  const { error } = await supabase.from('classes').upsert({ id, school_id: ctx.schoolId, session_id: ctx.sessionId, grade });
+  if (error) throw error;
+}
+
+export async function deleteClass(ctx: Ctx, id: string) {
+  const { error } = await supabase.from('classes').delete().eq('id', id)
+    .eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId);
+  if (error) throw error;
+}
+
+export async function saveSection(ctx: Ctx, id: string, classId: string, division: string) {
+  const { error } = await supabase.from('sections').upsert({ id, school_id: ctx.schoolId, session_id: ctx.sessionId, class_id: classId, division });
+  if (error) throw error;
+}
+
+export async function deleteSection(ctx: Ctx, id: string) {
+  const { error } = await supabase.from('sections').delete().eq('id', id)
+    .eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId);
+  if (error) throw error;
+}
+
+export async function saveSubject(ctx: Ctx, id: string, name: string) {
+  const { error } = await supabase.from('subjects').upsert({ id, school_id: ctx.schoolId, session_id: ctx.sessionId, name });
+  if (error) throw error;
+}
+
+export async function deleteSubject(ctx: Ctx, id: string) {
+  const { error } = await supabase.from('subjects').delete().eq('id', id)
+    .eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId);
+  if (error) throw error;
+}
+
+export async function saveTimetableSlot(ctx: Ctx, slot: Timetable) {
+  const row = { id: slot.id, school_id: ctx.schoolId, session_id: ctx.sessionId, section_id: slot.section_id, payload: slot.payload };
+  const { error } = await supabase.from('timetables').upsert(row);
+  if (error) throw error;
+}
+
+export async function deleteTimetableSlot(ctx: Ctx, id: string) {
+  const { error } = await supabase.from('timetables').delete().eq('id', id)
+    .eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId);
+  if (error) throw error;
+}
+
+// Fee edits never touch paidAmount or transactions: erp_private.protect_fee_payments()
+// rejects those changes and online payments remain the only source of payment truth.
+export async function updateFeeRecord(rec: FeeRecord, payload: FeeRecord['payload']) {
+  const { error } = await supabase.from('fee_records').update({ payload }).eq('id', rec.id)
+    .eq('school_id', rec.school_id).eq('session_id', rec.session_id);
+  if (error) throw error;
+}
+
+export async function saveNotice(ctx: Ctx, notice: Notice) {
+  const row = { id: notice.id, school_id: ctx.schoolId, session_id: ctx.sessionId, payload: notice.payload };
+  const { error } = await supabase.from('notices').upsert(row);
+  if (error) throw error;
+}
+
+export async function reviewLeave(leaveId: string, status: 'APPROVED' | 'REJECTED', remark: string) {
+  const { error } = await supabase.rpc('review_leave', { p_leave: leaveId, p_status: status, p_remark: remark });
+  if (error) throw error;
+}
+
+
+
+// ---- next year fees (enabled by supabase/migrations/202611180011_next_year_fees.sql) ----
+
+export interface AcademicSession {
+  id: string;
+  school_id: string;
+  name: string;
+  starts_on?: string | null;
+  ends_on?: string | null;
+}
+
+export async function listSessions(schoolId: string): Promise<AcademicSession[]> {
+  const { data, error } = await supabase.from('academic_sessions').select('*').eq('school_id', schoolId).order('id');
+  if (error) throw error;
+  return (data ?? []) as AcademicSession[];
+}
+
+// Drafts are NOT fee_records: nothing becomes a real obligation until the
+// separate publish action runs. Cross-session access goes through staff-only
+// RPCs because the table policies scope direct reads to the caller's session.
+export interface FeeDraft {
+  id: string;
+  school_id: string;
+  session_id: string;
+  student_id: string;
+  payload: {
+    studentId: string; studentName: string; classGrade: string; division: string;
+    tuitionFee: number; examFee: number; transportFee: number; labLibraryFee: number;
+    discountScholarship: number; totalFee: number; dueDate: string;
+    priorDiscountScholarship?: number;
+  };
+  status: 'DRAFT' | 'PUBLISHED';
+  created_by: string;
+  created_at: string;
+  published_at: string | null;
+}
+
+export async function listFeeDrafts(sessionId: string): Promise<FeeDraft[]> {
+  const { data, error } = await supabase.rpc('list_fee_drafts', { p_session: sessionId });
+  if (error) throw error;
+  return (data ?? []) as FeeDraft[];
+}
+
+export async function copyFeeStructure(targetSessionId: string): Promise<{ copied: number; skipped: number; target: string }> {
+  const { data, error } = await supabase.rpc('copy_fee_structure', { p_target_session: targetSessionId });
+  if (error) throw error;
+  return data as { copied: number; skipped: number; target: string };
+}
+
+export async function adjustFeeDraft(draftId: string, patch: Record<string, number | string>) {
+  const { error } = await supabase.rpc('adjust_fee_draft', { p_draft: draftId, p_patch: patch });
+  if (error) throw error;
+}
+
+export async function feeDraftPreview(sessionId: string): Promise<{ total: number; eligible: number; unmapped: string[] }> {
+  const { data, error } = await supabase.rpc('fee_draft_preview', { p_session: sessionId });
+  if (error) throw error;
+  return data as { total: number; eligible: number; unmapped: string[] };
+}
+
+// Creates real fee obligations for students enrolled in the target session.
+// Requires separate owner approval before production use.
+export async function publishFeeStructure(sessionId: string): Promise<{ published: number; skipped: number; unmapped: string[]; session: string }> {
+  const { data, error } = await supabase.rpc('publish_fee_structure', { p_session: sessionId });
+  if (error) throw error;
+  return data as { published: number; skipped: number; unmapped: string[]; session: string };
+}
+
+// ---- counter billing (enabled by supabase/migrations/202611180010_counter_payments.sql) ----
+
+export interface OfflineReceipt {
+  id: string;
+  school_id: string;
+  session_id: string;
+  fee_id: string;
+  receipt_no: string;
+  amount: number;
+  method: 'CASH' | 'CHEQUE';
+  status: 'PENDING_CLEARANCE' | 'CLEARED' | 'BOUNCED';
+  cheque: { number?: string; bank?: string; date?: string } | null;
+  note: string;
+  received_by: string;
+  created_at: string;
+  settled_at: string | null;
+}
+
+export async function listExpenses(ctx: Ctx): Promise<Expense[]> {
+  const { data, error } = await scoped('expenses', ctx).order('id').limit(2000);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Expense[];
+}
+
+export async function addExpense(_ctx: Ctx, expense: Expense) {
+  const { error } = await supabase.from('expenses').insert(expense);
+  if (error) throw new Error(error.message);
+}
+
+export async function removeExpense(ctx: Ctx, id: string) {
+  const { error } = await supabase.from('expenses').delete().eq('id', id).eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId);
+  if (error) throw new Error(error.message);
+}
+
+export async function listOfflineReceipts(ctx: Ctx): Promise<OfflineReceipt[]> {
+  const { data, error } = await scoped('offline_fee_receipts', ctx).order('created_at', { ascending: false }).limit(200);
+  if (error) throw error;
+  return (data ?? []) as OfflineReceipt[];
+}
+
+export interface CounterReceiptResult {
+  receipt_no: string;
+  amount: number;
+  method: string;
+  status: 'PENDING_CLEARANCE' | 'CLEARED';
+  fee_id: string;
+  student: string;
+  paid: number;
+  balance: number;
+  duplicate: boolean;
+}
+
+// The only write path for offline money: one RPC records the receipt, updates
+// the fee ledger and writes the audit row in a single transaction.
+export async function recordOfflinePayment(
+  feeId: string,
+  amountPaise: number,
+  method: 'CASH' | 'CHEQUE',
+  cheque: { number: string; bank: string; date: string } | null,
+  note: string,
+  clientId: string,
+): Promise<CounterReceiptResult> {
+  const { data, error } = await supabase.rpc('record_offline_payment', {
+    p_fee_id: feeId, p_amount: amountPaise, p_method: method, p_cheque: cheque, p_note: note, p_client_id: clientId,
+  });
+  if (error) throw error;
+  return data as CounterReceiptResult;
+}
+
+// Settle a pending cheque: CLEARED credits the ledger, BOUNCED never does.
+export async function clearOfflinePayment(receiptId: string, outcome: 'CLEARED' | 'BOUNCED') {
+  const { error } = await supabase.rpc('clear_offline_payment', { p_receipt: receiptId, p_outcome: outcome });
+  if (error) throw error;
+}
+
+// ---- admin-accounts edge function ----
+// Wire format matches supabase/functions/admin-accounts/core.mjs (snake_case,
+// {message} on error, {user_id, temporary_password} on success).
+
+interface FnResponse {
+  message?: string;
+  user_id?: string;
+  temporary_password?: string;
+  accounts?: unknown[];
+}
+
+async function callAdminAccounts(body: Record<string, unknown>): Promise<AdminAccountResult> {
+  const { data, error } = await supabase.functions.invoke('admin-accounts', { body });
+  if (error) {
+    // Non-2xx: the function's JSON {message} lives on the error's response context.
+    let message = error.message;
+    const ctx = (error as { context?: Response }).context;
+    if (ctx) {
+      try {
+        const parsed = (await ctx.json()) as FnResponse;
+        if (parsed?.message) message = parsed.message;
+      } catch { /* keep the generic message */ }
+    }
+    return { ok: false, error: message };
+  }
+  const parsed = (data ?? null) as FnResponse | null;
+  return { ok: true, userId: parsed?.user_id, temporaryPassword: parsed?.temporary_password };
+}
+
+export function adminCreateAccount(input: CreateAccountInput) {
+  const body: Record<string, unknown> = {
+    action: 'create',
+    role: input.role,
+    name: input.name,
+    email: input.email,
+  };
+  if (input.password) body.password = input.password;
+  if (input.role === 'PARENT' && input.studentId) body.student_ids = [input.studentId];
+  if (input.role === 'TEACHER' || input.role === 'CLASS_TEACHER') {
+    body.teacher = {
+      department: input.department ?? '',
+      designation: input.designation ?? 'Teacher',
+      qualification: input.qualification ?? '',
+      phone: input.phone ?? '',
+      subjects: input.subjects ?? [],
+    };
+    if (input.sectionIds?.length) body.section_ids = input.sectionIds;
+  }
+  return callAdminAccounts(body);
+}
+export function adminResetPassword(userId: string) { return callAdminAccounts({ action: 'reset_password', user_id: userId }); }
+export function adminSetActive(userId: string, active: boolean) { return callAdminAccounts({ action: 'set_active', user_id: userId, active }); }
+
+export async function listEvents(ctx: Ctx): Promise<SchoolEvent[]> {
+  const { data, error } = await scoped('events', ctx).order('id').limit(500);
+  if (error) throw error;
+  return (data ?? []) as SchoolEvent[];
+}
+
+export async function listStudyMaterials(ctx: Ctx): Promise<StudyMaterial[]> {
+  const { data, error } = await scoped('study_materials', ctx).order('id').limit(500);
+  if (error) throw error;
+  return (data ?? []) as StudyMaterial[];
+}
+
+export async function listNotifications(ctx: Ctx): Promise<ErpNotification[]> {
+  const { data, error } = await scoped('notifications', ctx).order('created_at').limit(500);
+  if (error) throw error;
+  return (data ?? []) as ErpNotification[];
+}
+
+export async function listRazorpayOrders(ctx: Ctx): Promise<RazorpayOrder[]> {
+  const { data, error } = await scoped('razorpay_orders', ctx).order('created_at').limit(500);
+  if (error) throw error;
+  return (data ?? []) as RazorpayOrder[];
+}
+
+export async function listFeeReceipts(ctx: Ctx): Promise<FeeReceipt[]> {
+  const { data, error } = await scoped('fee_payment_receipts', ctx).order('created_at').limit(500);
+  if (error) throw error;
+  return (data ?? []) as FeeReceipt[];
+}
+
+export async function listFileMetadata(ctx: Ctx): Promise<FileMeta[]> {
+  const { data, error } = await scoped('file_metadata', ctx).order('name').limit(500);
+  if (error) throw error;
+  return (data ?? []) as FileMeta[];
+}
+
+export async function listParentLinks(ctx: Ctx): Promise<ParentStudentLink[]> {
+  const { data, error } = await scoped('parent_student_links', ctx).order('id').limit(1000);
+  if (error) throw error;
+  return (data ?? []) as ParentStudentLink[];
+}
+
+export async function listParentProfiles(ctx: Ctx): Promise<Profile[]> {
+  const { data, error } = await scoped('profiles', ctx).eq('role', 'PARENT').order('name').limit(1000);
+  if (error) throw error;
+  return (data ?? []) as Profile[];
+}
+
+export async function listInventory(ctx: Ctx): Promise<InventoryAsset[]> {
+  const { data, error } = await scoped('inventory', ctx).order('id').limit(500);
+  if (error) throw error;
+  return (data ?? []) as InventoryAsset[];
+}
+
+export async function listTransportRoutes(ctx: Ctx): Promise<TransportRoute[]> {
+  const { data, error } = await scoped('transport_routes', ctx).order('id').limit(500);
+  if (error) throw error;
+  return (data ?? []) as TransportRoute[];
+}
+
+export async function listLibraryBooks(ctx: Ctx): Promise<LibraryBook[]> {
+  const { data, error } = await scoped('library_books', ctx).order('id').limit(500);
+  if (error) throw error;
+  return (data ?? []) as LibraryBook[];
+}
+
+export async function getSchool(schoolId: string): Promise<School | null> {
+  const { data, error } = await supabase.from('schools').select('*').eq('id', schoolId).limit(1);
+  if (error) throw error;
+  return (data?.[0] ?? null) as School | null;
+}
+
+export async function getSchoolProfile(schoolId: string): Promise<SchoolProfile | null> {
+  const { data, error } = await supabase.from('school_profile').select('*').eq('school_id', schoolId).limit(1);
+  if (error) throw error;
+  return (data?.[0] ?? null) as SchoolProfile | null;
+}
+
+export async function saveSchoolProfile(schoolId: string, payload: SchoolProfile['payload']) {
+  const { error } = await supabase.from('school_profile').upsert({ school_id: schoolId, payload });
+  if (error) throw error;
+}
+
+export async function updateSessionDates(schoolId: string, sessionId: string, startsOn: string, endsOn: string) {
+  const { error } = await supabase.from('academic_sessions').update({ starts_on: startsOn || null, ends_on: endsOn || null }).eq('school_id', schoolId).eq('id', sessionId);
+  if (error) throw error;
+}
+
+export async function listPtaMembers(ctx: Ctx): Promise<PtaMember[]> {
+  const { data, error } = await scoped('pta_members', ctx).order('id').limit(500);
+  if (error) throw error;
+  return (data ?? []) as PtaMember[];
+}
+
+export async function savePtaMember(member: PtaMember) {
+  const { error } = await supabase.from('pta_members').upsert(member);
+  if (error) throw error;
+}
+
+export async function removePtaMember(ctx: Ctx, id: string) {
+  const { error } = await supabase.from('pta_members').delete().eq('id', id).eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId);
+  if (error) throw error;
+}
+
+export async function listPtaMeetings(ctx: Ctx): Promise<PtaMeeting[]> {
+  const { data, error } = await scoped('pta_meetings', ctx).order('id').limit(500);
+  if (error) throw error;
+  return (data ?? []) as PtaMeeting[];
+}
+
+export async function savePtaMeeting(meeting: PtaMeeting) {
+  const { error } = await supabase.from('pta_meetings').upsert(meeting);
+  if (error) throw error;
+}
+
+export async function removePtaMeeting(ctx: Ctx, id: string) {
+  const { error } = await supabase.from('pta_meetings').delete().eq('id', id).eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId);
+  if (error) throw error;
+}
