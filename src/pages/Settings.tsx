@@ -1,0 +1,138 @@
+import React, { useState } from 'react';
+import { useAuth } from '../auth';
+import * as api from '../api';
+import { Card, ErrorBox, Field, Modal, Spinner, useAsync } from '../components/ui';
+
+export default function Settings() {
+  const { profile } = useAuth();
+  const ctx = { schoolId: profile!.school_id, sessionId: profile!.session_id };
+  const school = useAsync(() => api.getSchool(ctx.schoolId), [ctx.schoolId]);
+  const schoolProfile = useAsync(() => api.getSchoolProfile(ctx.schoolId), [ctx.schoolId]);
+  const sessions = useAsync(() => api.listSessions(ctx.schoolId), [ctx.schoolId]);
+
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [datesOpen, setDatesOpen] = useState(false);
+  const [pform, setPform] = useState({ address: '', phone: '', email: '', website: '' });
+  const [dform, setDform] = useState({ starts: '', ends: '' });
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (school.loading || schoolProfile.loading || sessions.loading) return <Spinner />;
+  if (school.error) return <ErrorBox message={school.error} />;
+  if (!school.data) return <ErrorBox message="School record not found" />;
+
+  const sp = schoolProfile.data?.payload ?? {};
+  const session = (sessions.data ?? []).find((s) => s.id === ctx.sessionId);
+  const fmtDate = (d?: string | null) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : null);
+
+  function openProfile() {
+    setPform({ address: sp.address ?? '', phone: sp.phone ?? '', email: sp.email ?? '', website: sp.website ?? '' });
+    setActionError(null);
+    setProfileOpen(true);
+  }
+
+  function openDates() {
+    setDform({ starts: session?.starts_on ?? '', ends: session?.ends_on ?? '' });
+    setActionError(null);
+    setDatesOpen(true);
+  }
+
+  async function saveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setActionError(null);
+    try {
+      const email = pform.email.trim();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address');
+      await api.saveSchoolProfile(ctx.schoolId, {
+        address: pform.address.trim(), phone: pform.phone.trim(), email, website: pform.website.trim(),
+      });
+      setProfileOpen(false);
+      schoolProfile.reload();
+    } catch (err) {
+      setActionError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveDates(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setActionError(null);
+    try {
+      if (dform.starts && dform.ends && dform.starts > dform.ends) throw new Error('Start date must be on or before the end date');
+      await api.updateSessionDates(ctx.schoolId, ctx.sessionId, dform.starts, dform.ends);
+      setDatesOpen(false);
+      sessions.reload();
+    } catch (err) {
+      setActionError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const row = (k: string, v?: string | null) => (
+    <div className="rows"><div className="row"><span className="muted" style={{ minWidth: 90 }}>{k}</span><span className="grow">{v || <span className="muted">Not set</span>}</span></div></div>
+  );
+
+  return (
+    <div>
+      <div className="toolbar">
+        <div className="muted" style={{ fontSize: 13 }}>
+          School profile details and academic-session dates. Changes save to the school's records; nothing here sends messages or moves money.
+        </div>
+      </div>
+
+      <Card title="School profile" actions={<button className="btn" onClick={openProfile}>Edit</button>}>
+        {row('Name', school.data.name)}
+        {row('Address', sp.address)}
+        {row('Phone', sp.phone)}
+        {row('Email', sp.email)}
+        {row('Website', sp.website)}
+        <div className="hint" style={{ marginTop: 8 }}>The school name comes from the school's main record and is not editable here.</div>
+      </Card>
+
+      <Card title="Academic session" actions={<button className="btn" onClick={openDates} disabled={!session}>Edit dates</button>}>
+        {row('Session', session?.name ?? ctx.sessionId)}
+        {row('Starts', fmtDate(session?.starts_on))}
+        {row('Ends', fmtDate(session?.ends_on))}
+        <div className="hint" style={{ marginTop: 8 }}>Dates are saved on the academic-session record for {session?.name ?? ctx.sessionId}.</div>
+      </Card>
+
+      {profileOpen && (
+        <Modal title="Edit school profile" onClose={() => setProfileOpen(false)}>
+          <form onSubmit={saveProfile}>
+            <div className="form-grid">
+              <Field label="Address"><input maxLength={200} value={pform.address} onChange={(e) => setPform({ ...pform, address: e.target.value })} /></Field>
+              <Field label="Phone"><input maxLength={20} value={pform.phone} onChange={(e) => setPform({ ...pform, phone: e.target.value })} /></Field>
+              <Field label="Email"><input type="email" maxLength={120} value={pform.email} onChange={(e) => setPform({ ...pform, email: e.target.value })} /></Field>
+              <Field label="Website"><input maxLength={120} placeholder="https://" value={pform.website} onChange={(e) => setPform({ ...pform, website: e.target.value })} /></Field>
+            </div>
+            {actionError && <ErrorBox message={actionError} />}
+            <div className="modal-actions">
+              <button type="button" className="btn" onClick={() => setProfileOpen(false)}>Cancel</button>
+              <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {datesOpen && (
+        <Modal title={`Session dates: ${session?.name ?? ctx.sessionId}`} onClose={() => setDatesOpen(false)}>
+          <form onSubmit={saveDates}>
+            <div className="form-grid">
+              <Field label="Start date"><input type="date" value={dform.starts} onChange={(e) => setDform({ ...dform, starts: e.target.value })} /></Field>
+              <Field label="End date"><input type="date" value={dform.ends} onChange={(e) => setDform({ ...dform, ends: e.target.value })} /></Field>
+            </div>
+            {actionError && <ErrorBox message={actionError} />}
+            <div className="modal-actions">
+              <button type="button" className="btn" onClick={() => setDatesOpen(false)}>Cancel</button>
+              <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </div>
+  );
+}
