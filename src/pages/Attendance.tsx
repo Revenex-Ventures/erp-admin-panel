@@ -6,14 +6,12 @@ import type { Student } from '../types';
 import { Empty, ErrorBox, Spinner, useAsync } from '../components/ui';
 import { AttendanceLegend, MiniCalendar } from '../components/AttendanceMap';
 
+// Only screens that exist are listed. Machine/RFID attendance and holiday
+// registers need a hardware and policy decision first (docs/POLICY_DECISIONS.md).
 const SUBTABS: { name: string; active?: boolean; to?: string }[] = [
   { name: 'Attendance', active: true },
-  { name: 'Machine Attendance' },
-  { name: 'Holiday Record' },
-  { name: 'Weekly Holiday' },
   { name: 'Leave Management', to: '/approvals' },
-  { name: 'Machine Status' },
-  { name: 'RFID Punch Report' },
+  { name: 'School Calendar', to: '/calendar' },
 ];
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -68,8 +66,8 @@ export default function Attendance() {
   const [sectionId, setSectionId] = useState('');
   const [dateInput, setDateInput] = useState(todayInput());
   const [sort, setSort] = useState<'roll' | 'name'>('roll');
-  const [absent, setAbsent] = useState<Set<string>>(new Set());
-  const [dirty, setDirty] = useState(false);
+  // Edits belong to one section and date. Switching either shows the saved roll call.
+  const [edit, setEdit] = useState<{ key: string; absent: Set<string> } | null>(null);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -112,11 +110,12 @@ export default function Attendance() {
     [ctx.schoolId, ctx.sessionId, sectionId, isoDate],
   );
 
-  // Prefill toggles from the saved roll call until the user edits.
-  useEffect(() => {
-    if (dirty || !existing.data) return;
-    setAbsent(new Set(existing.data.filter((r) => r.status !== 'PRESENT').map((r) => r.student_id)));
-  }, [existing.data, dirty]);
+  const editKey = `${sectionId}|${isoDate ?? ''}`;
+  const savedAbsent = useMemo(
+    () => new Set((existing.data ?? []).filter((r) => r.status !== 'PRESENT').map((r) => r.student_id)),
+    [existing.data],
+  );
+  const absent = edit && edit.key === editKey ? edit.absent : savedAbsent;
 
   const roster: Student[] = useMemo(() => {
     const list = students.filter((s) => s.section_id === sectionId && (s.payload.status ?? 'ACTIVE') !== 'ARCHIVED');
@@ -134,22 +133,19 @@ export default function Attendance() {
     return map;
   }, [existing.data]);
 
-  const touch = () => {
-    setDirty(true);
+  const resetStatus = () => {
     setSaved(false);
     setSaveError(null);
   };
   const toggleOne = (id: string) => {
-    setAbsent((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-    touch();
+    const next = new Set(absent);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    setEdit({ key: editKey, absent: next });
+    resetStatus();
   };
   const toggleAll = () => {
-    setAbsent(absent.size === roster.length ? new Set() : new Set(roster.map((s) => s.id)));
-    touch();
+    setEdit({ key: editKey, absent: absent.size === roster.length ? new Set() : new Set(roster.map((s) => s.id)) });
+    resetStatus();
   };
 
   async function submit() {
@@ -167,7 +163,7 @@ export default function Attendance() {
         })),
       );
       setSaved(true);
-      setDirty(false);
+      setEdit(null);
       existing.reload();
       sectionHistory.reload();
     } catch (err) {
@@ -197,7 +193,7 @@ export default function Attendance() {
         </div>
         <div className="modhead-side">
           <Link className="ctx-link" to="/reports">Go To Attendance Report</Link>
-          <span className="ctx-link soon" title="Included in scope - not built yet">Go To Attendance Settings</span>
+          <Link className="ctx-link" to="/settings">Go To Settings</Link>
         </div>
       </div>
 
@@ -220,20 +216,20 @@ export default function Attendance() {
                   <input
                     className="att-date"
                     value={dateInput}
-                    onChange={(e) => { setDateInput(e.target.value); touch(); }}
+                    onChange={(e) => { setDateInput(e.target.value); resetStatus(); }}
                   />
                   {!storageDate && <span className="att-hint">Use dd-mm-yyyy</span>}
                   {storageDate && !isToday && <span className="att-hint">Today only ({api.istTodayIso()} in IST)</span>}
                 </div>
                 <div className="att-field">
                   <span className="att-flabel">Class</span>
-                  <select value={classId} onChange={(e) => { setClassId(e.target.value); touch(); }}>
+                  <select value={classId} onChange={(e) => { setClassId(e.target.value); resetStatus(); }}>
                     {classOptions.map((c) => <option key={c.id} value={c.id}>{c.grade}</option>)}
                   </select>
                 </div>
                 <div className="att-field">
                   <span className="att-flabel">Division</span>
-                  <select value={sectionId} onChange={(e) => { setSectionId(e.target.value); touch(); }}>
+                  <select value={sectionId} onChange={(e) => { setSectionId(e.target.value); resetStatus(); }}>
                     {sectionOptions.map((s) => <option key={s.id} value={s.id}>{s.division}</option>)}
                   </select>
                 </div>
@@ -251,6 +247,8 @@ export default function Attendance() {
                 <strong>{dateInput}</strong> &middot; {roster.length} students &middot; {api.ATTENDANCE_SLOT}
               </div>
 
+              {existing.error && <ErrorBox message={`Could not load the saved roll call: ${existing.error}`} />}
+              {sectionHistory.error && <ErrorBox message={`Could not load attendance history: ${sectionHistory.error}`} />}
               {existing.loading ? (
                 <Spinner />
               ) : roster.length === 0 ? (

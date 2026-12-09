@@ -8,6 +8,15 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fx = JSON.parse(fs.readFileSync(path.join(here, 'fixtures.json'), 'utf8'));
+// Older fixture rows carry only the Android display date; the panel filters on record_date.
+{
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  for (const a of fx.attendance || []) {
+    const m = String(a.attendance_date ?? '').match(/^(\d{1,2}) (\w{3}) (\d{4})$/);
+    if (!a.record_date && m && mon.includes(m[2])) a.record_date = `${m[3]}-${String(mon.indexOf(m[2]) + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    if (a.version === undefined) a.version = 1;
+  }
+}
 const openApproval = (session) => (fx.fee_publication_approvals || []).find((a) => a.session_id === session && !a.consumed_at && !a.revoked_at && Date.parse(a.expires_at) > Date.now());
 
 
