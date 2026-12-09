@@ -221,6 +221,11 @@ export type ExpenseCategory = 'SUPPLIES' | 'REPAIRS' | 'UTILITIES' | 'SALARY' | 
 export interface ExpensePayload {
   id?: string; date: string; category: ExpenseCategory; paidTo: string;
   amountPaise: number; note?: string; recordedBy?: string; recordedAt?: string;
+  status?: 'ACTIVE' | 'VOID'; voidReason?: string; voidedBy?: string; voidedAt?: string; lastEditedBy?: string; lastEditedAt?: string;
+}
+export interface RecordRevision {
+  id: number; table_name: string; record_id: string; action: string; before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null; reason: string; actor_id: string; created_at: string;
 }
 export interface Expense { id: string; school_id: string; session_id: string; payload: ExpensePayload; }
 

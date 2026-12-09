@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { Expense, PtaMember, PtaMeeting, SchoolPolicy, SchoolProfile,
+import type { Expense, ExpensePayload, RecordRevision, TeacherPayload, PtaMember, PtaMeeting, SchoolPolicy, SchoolProfile,
   AdmissionAllocation, AdmissionApplication, AdmissionDocCategory, AdmissionDocument, AdmissionDuplicate, AdmissionEvent, AdmissionPayload,
   AdminAccountResult, Assignment, AttendanceRow, AttendanceStatus, AuditLog, CreateAccountInput, ErpNotification, Exam,
   FeeReceipt, FeeRecord, FileMeta, InventoryAsset, Klass, LeaveRequest, LibraryBook, MarkRow, Notice,
@@ -110,21 +110,6 @@ export async function listAttendanceFor(ctx: Ctx, sectionId: string, dateIso: st
 
 // Library / inventory / events: the app's own RLS lets staff insert and update
 // (no delete grant exists, so the panel offers add/edit only, never delete).
-export async function saveLibraryBook(book: LibraryBook) {
-  const { error } = await supabase.from('library_books').upsert(book);
-  if (error) throw error;
-}
-
-export async function saveInventoryAsset(asset: InventoryAsset) {
-  const { error } = await supabase.from('inventory').upsert(asset);
-  if (error) throw error;
-}
-
-export async function saveEvent(event: SchoolEvent) {
-  const { error } = await supabase.from('events').upsert(event);
-  if (error) throw error;
-}
-
 export async function listSectionAttendance(ctx: Ctx, sectionId: string): Promise<AttendanceRow[]> {
   const { data, error } = await scoped('attendance', ctx).eq('section_id', sectionId).limit(5000);
   if (error) throw error;
@@ -209,12 +194,6 @@ export async function updateStudent(student: Student, payload: Student['payload'
 export async function removeStudent(student: Student) {
   const { error } = await supabase.from('students').delete().eq('id', student.id)
     .eq('school_id', student.school_id).eq('session_id', student.session_id);
-  if (error) throw error;
-}
-
-export async function updateTeacher(teacher: Teacher, payload: Teacher['payload']) {
-  const { error } = await supabase.from('teachers').update({ payload }).eq('id', teacher.id)
-    .eq('school_id', teacher.school_id).eq('session_id', teacher.session_id);
   if (error) throw error;
 }
 
@@ -436,16 +415,6 @@ export async function listExpenses(ctx: Ctx): Promise<Expense[]> {
   const { data, error } = await scoped('expenses', ctx).order('id').limit(2000);
   if (error) throw new Error(error.message);
   return (data ?? []) as Expense[];
-}
-
-export async function addExpense(_ctx: Ctx, expense: Expense) {
-  const { error } = await supabase.from('expenses').insert(expense);
-  if (error) throw new Error(error.message);
-}
-
-export async function removeExpense(ctx: Ctx, id: string) {
-  const { error } = await supabase.from('expenses').delete().eq('id', id).eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId);
-  if (error) throw new Error(error.message);
 }
 
 export async function listOfflineReceipts(ctx: Ctx): Promise<OfflineReceipt[]> {
@@ -891,4 +860,98 @@ export async function deleteDocument(ctx: Ctx, file: FileMeta): Promise<void> {
   if (objectError) throw objectError;
   const { error } = await supabase.from('file_metadata').delete().eq('id', file.id);
   if (error) throw error;
+}
+
+// ---- server-side pagination -------------------------------------------------
+// Never fetch a whole table for a list screen: the database filters, orders and
+// counts, and the browser receives one page.
+
+export interface PageQuery {
+  page: number;                       // zero based
+  pageSize: number;
+  search?: string;
+  searchColumns?: string[];           // e.g. ['payload->>studentName']; fixed in code, never user input
+  eq?: Record<string, string | boolean>;
+  order?: { column: string; ascending?: boolean };
+}
+export interface Page<T> { rows: T[]; total: number; }
+
+// Characters that have a meaning inside a PostgREST filter string are dropped from the search text.
+export function cleanSearch(text: string): string {
+  return text.replace(/[%_*\\,()"'`;:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+}
+
+export async function listPage<T>(table: string, ctx: Ctx, q: PageQuery): Promise<Page<T>> {
+  let req = supabase.from(table).select('*', { count: 'exact' }).eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId);
+  for (const [k, v] of Object.entries(q.eq ?? {})) req = req.eq(k, v);
+  const term = cleanSearch(q.search ?? '');
+  if (term && q.searchColumns?.length) req = req.or(q.searchColumns.map((c) => `${c}.ilike.%${term}%`).join(','));
+  if (q.order) req = req.order(q.order.column, { ascending: q.order.ascending ?? true });
+  const from = q.page * q.pageSize;
+  const { data, error, count } = await req.range(from, from + q.pageSize - 1);
+  if (error) throw new Error(error.message);
+  return { rows: (data ?? []) as T[], total: count ?? 0 };
+}
+
+// ---- revision history --------------------------------------------------------
+export async function listRevisions(ctx: Ctx, table: string, recordId: string): Promise<RecordRevision[]> {
+  const { data, error } = await scoped('record_revisions', ctx).eq('table_name', table).eq('record_id', recordId).order('id', { ascending: false }).limit(100);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as RecordRevision[];
+}
+
+// ---- expenses (migration 202612010024): edits and voids need a reason; nothing is deleted ----
+export async function saveExpense(id: string | null, payload: Pick<ExpensePayload, 'date' | 'category' | 'paidTo' | 'amountPaise' | 'note'>, reason = ''): Promise<Expense> {
+  const { data, error } = await supabase.rpc('save_expense', { p_id: id, p_payload: payload, p_reason: reason });
+  if (error) throw new Error(error.message);
+  return data as Expense;
+}
+export async function voidExpense(id: string, reason: string): Promise<Expense> {
+  const { data, error } = await supabase.rpc('void_expense', { p_id: id, p_reason: reason });
+  if (error) throw new Error(error.message);
+  return data as Expense;
+}
+
+// ---- calendar events, library books, inventory, transport routes ----
+export type CatalogTable = 'events' | 'library_books' | 'inventory' | 'transport_routes';
+export async function saveCatalogRecord<P>(table: CatalogTable, id: string | null, payload: P, reason = ''): Promise<{ id: string; payload: P }> {
+  const { data, error } = await supabase.rpc('save_catalog_record', { p_table: table, p_id: id, p_payload: payload, p_reason: reason });
+  if (error) throw new Error(error.message);
+  return data as { id: string; payload: P };
+}
+export async function deleteCatalogRecord(table: CatalogTable, id: string, reason: string): Promise<void> {
+  const { error } = await supabase.rpc('delete_catalog_record', { p_table: table, p_id: id, p_reason: reason });
+  if (error) throw new Error(error.message);
+}
+
+// ---- faculty ----
+export async function saveFacultyProfile(teacherId: string, patch: Partial<Pick<TeacherPayload, 'employeeId' | 'name' | 'dob' | 'gender' | 'department' | 'designation' | 'qualification' | 'phone' | 'subjects' | 'experienceYears' | 'joiningDate' | 'weeklyPeriods'>>, reason = ''): Promise<Teacher> {
+  const { data, error } = await supabase.rpc('save_faculty_profile', { p_id: teacherId, p_patch: patch, p_reason: reason });
+  if (error) throw new Error(error.message);
+  return data as Teacher;
+}
+export async function setTeacherSections(teacherId: string, sectionIds: string[], reason = ''): Promise<Teacher> {
+  const { data, error } = await supabase.rpc('set_teacher_sections', { p_id: teacherId, p_sections: sectionIds, p_reason: reason });
+  if (error) throw new Error(error.message);
+  return data as Teacher;
+}
+// Archiving also removes teaching assignments. The login is switched off separately
+// (adminSetActive) because only the Edge Function can change the auth user.
+export async function setTeacherArchived(teacherId: string, archived: boolean, reason: string): Promise<Teacher> {
+  const { data, error } = await supabase.rpc('set_teacher_archived', { p_id: teacherId, p_archived: archived, p_reason: reason });
+  if (error) throw new Error(error.message);
+  return data as Teacher;
+}
+
+// ---- class and section rename: one transaction, rows found by section id ----
+export interface RenameResult { updated: Record<string, number>; }
+export async function renameClass(classId: string, grade: string, reason = ''): Promise<RenameResult> {
+  const { data, error } = await supabase.rpc('rename_class', { p_class: classId, p_grade: grade, p_reason: reason });
+  if (error) throw new Error(error.message);
+  return data as RenameResult;
+}
+export async function renameSection(sectionId: string, division: string, reason = ''): Promise<RenameResult> {
+  const { data, error } = await supabase.rpc('rename_section', { p_section: sectionId, p_division: division, p_reason: reason });
+  if (error) throw new Error(error.message);
+  return data as RenameResult;
 }

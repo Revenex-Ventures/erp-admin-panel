@@ -124,16 +124,39 @@ export function todayLabel(): string {
   return new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+// Only the most recent request may write its result, so a slow earlier response
+// (an old page or an old search) can never overwrite a newer one.
 export function useAsync<T>(fn: () => Promise<T>, deps: React.DependencyList) {
   const [data, setData] = React.useState<T | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const latest = React.useRef(0);
   const reload = React.useCallback(() => {
+    const mine = ++latest.current;
     setLoading(true);
     setError(null);
-    fn().then(setData).catch((e: Error) => setError(e.message)).finally(() => setLoading(false));
+    fn()
+      .then((d) => { if (mine === latest.current) setData(d); })
+      .catch((e: Error) => { if (mine === latest.current) setError(e.message); })
+      .finally(() => { if (mine === latest.current) setLoading(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   React.useEffect(reload, [reload]);
   return { data, error, loading, reload };
+}
+
+// Previous / Next with a "Showing a-b of n" line. Pages are zero based.
+export function Pager({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (page: number) => void }) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const from = total === 0 ? 0 : page * pageSize + 1;
+  const to = Math.min(total, (page + 1) * pageSize);
+  return (
+    <div className="toolbar" style={{ marginTop: 8 }} role="navigation" aria-label="Pagination">
+      <span className="muted">Showing {from}-{to} of {total}</span>
+      <div className="spacer" />
+      <button className="btn small" disabled={page <= 0} onClick={() => onPage(page - 1)}>Previous</button>
+      <span className="muted">Page {Math.min(page + 1, pages)} of {pages}</span>
+      <button className="btn small" disabled={page >= pages - 1} onClick={() => onPage(page + 1)}>Next</button>
+    </div>
+  );
 }
