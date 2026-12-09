@@ -75,13 +75,18 @@ export interface FeeRecord {
 }
 
 export type NoticeCategory = 'CIRCULAR' | 'URGENT' | 'EXAM' | 'HOLIDAY' | 'EVENT' | 'SPORTS';
+// Backend audience values (Android migration 18). UI labels map onto these.
+export type NoticeAudience = 'All School' | 'Teachers' | 'Students' | 'Guardians' | 'Class';
 export interface NoticePayload {
   id?: string; title: string; content: string; category: NoticeCategory;
   publishedDate: string; authorName: string; authorRole: string; targetAudience: string;
   schoolId?: string; sessionId?: string;
   [k: string]: unknown;
 }
-export interface Notice { id: string; school_id: string; session_id: string; payload: NoticePayload; }
+export interface Notice {
+  id: string; school_id: string; session_id: string; payload: NoticePayload;
+  audience?: NoticeAudience; section_id?: string | null; version?: number;
+}
 
 export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export interface LeavePayload {
@@ -92,11 +97,13 @@ export interface LeavePayload {
 }
 export interface LeaveRequest { id: string; school_id: string; session_id: string; owner_id: string; payload: LeavePayload; }
 
+export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'LEAVE' | 'EXCUSED';
 export interface AttendanceRow {
   id: string; school_id: string; session_id: string; section_id: string; student_id: string;
   attendance_date: string; session_slot: string;
-  status: 'PRESENT' | 'ABSENT' | 'LATE' | 'LEAVE' | 'EXCUSED';
+  status: AttendanceStatus;
   payload: Record<string, unknown>; marked_by: string;
+  version?: number;
 }
 
 export interface MarkRow {

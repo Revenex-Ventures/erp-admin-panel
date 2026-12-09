@@ -28,6 +28,17 @@ function applyFilters(rows, f) {
 function readBody(req) {
   return new Promise((res) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => { try { res(JSON.parse(b || '{}')); } catch { res(null); } }); });
 }
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function istTodayIso() {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  const p = (t) => parts.find((x) => x.type === t)?.value ?? '';
+  return `${p('year')}-${p('month')}-${p('day')}`;
+}
+function isoToLabel(iso) {
+  const m = String(iso ?? '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return iso;
+  return `${m[3]} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
+}
 
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -75,11 +86,78 @@ const server = http.createServer(async (req, res) => {
     return send(405, { message: 'method' });
   }
 
-  if (u.pathname === '/rest/v1/rpc/review_leave' && req.method === 'POST') {
+  if ((u.pathname === '/rest/v1/rpc/review_leave' || u.pathname === '/rest/v1/rpc/decide_leave') && req.method === 'POST') {
     const body = await readBody(req);
-    const leave = (fx.leave_requests || []).find((l) => l.id === body?.p_leave);
-    if (leave) { leave.payload.status = body.p_status; if (body.p_remark) leave.payload.reviewerRemark = body.p_remark; }
+    const id = body?.p_id ?? body?.p_leave;
+    const leave = (fx.leave_requests || []).find((l) => l.id === id);
+    if (!leave) return send(404, { message: 'Leave request unavailable' });
+    if (!['APPROVED', 'REJECTED'].includes(body?.p_status)) return send(400, { message: 'Invalid leave decision' });
+    if ((leave.payload.status ?? 'PENDING') !== 'PENDING') return send(409, { message: 'Leave already decided' });
+    leave.payload.status = body.p_status;
+    leave.payload.approverRemark = String(body.p_remark ?? '').trim();
     return send(200, null);
+  }
+  if (u.pathname === '/rest/v1/rpc/save_roll_call' && req.method === 'POST') {
+    const body = await readBody(req);
+    const entries = body?.p_entries;
+    if (!Array.isArray(entries) || !body?.p_section || !body?.p_date || !body?.p_slot)
+      return send(400, { message: 'Invalid attendance register' });
+    const section = (fx.sections || []).find((s) => s.id === body.p_section);
+    if (!section) return send(400, { message: 'Attendance access denied' });
+    const roster = (fx.students || []).filter((s) =>
+      s.section_id === body.p_section && (s.payload?.status ?? 'ACTIVE') !== 'ARCHIVED');
+    if (entries.length !== roster.length || new Set(entries.map((e) => e.student_id)).size !== entries.length)
+      return send(400, { message: 'Class roster changed; reload the complete register' });
+    const label = isoToLabel(body.p_date);
+    const saved = [];
+    for (const entry of entries) {
+      const pupil = roster.find((s) => s.id === entry.student_id);
+      if (!pupil) return send(400, { message: 'Student outside the permitted register' });
+      const prior = (fx.attendance || []).find((a) =>
+        a.student_id === pupil.id && a.session_id === 'demo_2026'
+        && a.session_slot === body.p_slot && (a.attendance_date ?? '') === label);
+      const current = prior ? (prior.version ?? 0) : 0;
+      if (Number(entry.expected_version ?? 0) !== current)
+        return send(400, { message: 'Attendance changed; reload before saving' });
+      const row = prior ?? {
+        id: `${pupil.id}_demo_2026_${label}_${body.p_slot}`,
+        school_id: 'revenex_demo', session_id: 'demo_2026', section_id: body.p_section,
+        student_id: pupil.id, session_slot: body.p_slot,
+      };
+      row.attendance_date = label;
+      row.record_date = body.p_date;
+      row.status = entry.status;
+      row.marked_by = 'p1';
+      row.version = current + 1;
+      row.payload = { studentId: pupil.id, studentName: pupil.payload?.name ?? pupil.id,
+        rollNumber: pupil.payload?.rollNumber ?? 0, status: entry.status, remark: String(entry.remark ?? '') };
+      if (!prior) (fx.attendance ??= []).push(row);
+      saved.push(row);
+    }
+    return send(200, saved);
+  }
+  if (u.pathname === '/rest/v1/rpc/write_notice' && req.method === 'POST') {
+    const body = await readBody(req);
+    if (!body?.p_id || typeof body.p_payload?.title !== 'string' || typeof body.p_payload?.content !== 'string')
+      return send(400, { message: 'Invalid notice fields' });
+    const prior = (fx.notices || []).find((n) => n.id === body.p_id);
+    if (prior && (prior.version ?? 0) !== Number(body.p_expected_version ?? 0))
+      return send(400, { message: 'Notice changed; reload before retrying' });
+    const saved = {
+      id: body.p_id, school_id: 'revenex_demo', session_id: 'demo_2026',
+      payload: {
+        id: body.p_id, title: body.p_payload.title.trim(), content: body.p_payload.content.trim(),
+        category: body.p_payload.category, isImportant: !!body.p_payload.isImportant,
+        publishedDate: prior?.payload?.publishedDate ?? isoToLabel(istTodayIso()),
+        authorName: 'Demo Principal', authorRole: 'Principal',
+        targetAudience: body.p_audience, schoolId: 'revenex_demo', sessionId: 'demo_2026',
+        targetClass: '',
+      },
+      audience: body.p_audience, section_id: body.p_section ?? null,
+      version: (prior?.version ?? 0) + 1,
+    };
+    if (prior) Object.assign(prior, saved); else (fx.notices ??= []).push(saved);
+    return send(200, saved);
   }
   if (u.pathname === '/rest/v1/rpc/enroll_student' && req.method === 'POST') {
     const body = await readBody(req);

@@ -19,10 +19,20 @@ const SUBTABS: { name: string; active?: boolean; to?: string }[] = [
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function todayInput(): string {
-  const d = new Date();
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  return `${dd}-${mm}-${d.getFullYear()}`;
+  const [year, month, day] = api.istTodayIso().split('-');
+  return `${day}-${month}-${year}`;
+}
+
+function toIsoDate(input: string): string | null {
+  const m = input.trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  if (!m) return null;
+  const day = Number(m[1]);
+  const month = Number(m[2]);
+  const year = Number(m[3]);
+  if (day < 1 || day > 31 || month < 1 || month > 12) return null;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (dt.getUTCFullYear() !== year || dt.getUTCMonth() !== month - 1 || dt.getUTCDate() !== day) return null;
+  return `${m[3]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 // Panel input is dd-mm-yyyy; the attendance table stores "dd MMM yyyy" (the Android app's format).
@@ -81,7 +91,9 @@ export default function Attendance() {
     if (!sectionOptions.some((s) => s.id === sectionId)) setSectionId(sectionOptions[0]?.id ?? '');
   }, [setup.data, sectionId, sectionOptions]);
 
-  const storageDate = toStorageDate(dateInput);
+  const isoDate = toIsoDate(dateInput);
+  const storageDate = isoDate ? toStorageDate(dateInput) : null;
+  const isToday = isoDate !== null && isoDate === api.istTodayIso();
   const parsedInput = dateInput.trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
   const sectionHistory = useAsync(
     () => (sectionId ? api.listSectionAttendance(ctx, sectionId) : Promise.resolve([])),
@@ -96,8 +108,8 @@ export default function Attendance() {
       .map((r) => Number(r.attendance_date.split(' ')[0])),
   );
   const existing = useAsync(
-    () => (sectionId && storageDate ? api.listAttendanceFor(ctx, sectionId, storageDate) : Promise.resolve([])),
-    [ctx.schoolId, ctx.sessionId, sectionId, storageDate],
+    () => (sectionId && isoDate ? api.listAttendanceFor(ctx, sectionId, isoDate) : Promise.resolve([])),
+    [ctx.schoolId, ctx.sessionId, sectionId, isoDate],
   );
 
   // Prefill toggles from the saved roll call until the user edits.
@@ -107,13 +119,20 @@ export default function Attendance() {
   }, [existing.data, dirty]);
 
   const roster: Student[] = useMemo(() => {
-    const list = students.filter((s) => s.section_id === sectionId && (s.payload.status ?? 'ACTIVE') === 'ACTIVE');
+    const list = students.filter((s) => s.section_id === sectionId && (s.payload.status ?? 'ACTIVE') !== 'ARCHIVED');
     return [...list].sort((a, b) =>
       sort === 'roll'
         ? (a.payload.rollNumber ?? 0) - (b.payload.rollNumber ?? 0)
         : a.payload.name.localeCompare(b.payload.name),
     );
   }, [students, sectionId, sort]);
+
+  // The RPC needs each student's current version for optimistic concurrency.
+  const versions = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const row of existing.data ?? []) map.set(row.student_id, row.version ?? 0);
+    return map;
+  }, [existing.data]);
 
   const touch = () => {
     setDirty(true);
@@ -134,15 +153,18 @@ export default function Attendance() {
   };
 
   async function submit() {
-    if (!storageDate || !sectionId || !roster.length) return;
+    if (!isoDate || !isToday || !sectionId || !roster.length) return;
     setBusy(true);
     setSaveError(null);
     try {
       await api.saveAttendance(
-        ctx,
         sectionId,
-        storageDate,
-        roster.map((student) => ({ student, status: absent.has(student.id) ? 'ABSENT' : 'PRESENT' })),
+        isoDate,
+        roster.map((student) => ({
+          studentId: student.id,
+          status: absent.has(student.id) ? 'ABSENT' as const : 'PRESENT' as const,
+          expectedVersion: versions.get(student.id) ?? 0,
+        })),
       );
       setSaved(true);
       setDirty(false);
@@ -201,6 +223,7 @@ export default function Attendance() {
                     onChange={(e) => { setDateInput(e.target.value); touch(); }}
                   />
                   {!storageDate && <span className="att-hint">Use dd-mm-yyyy</span>}
+                  {storageDate && !isToday && <span className="att-hint">Today only ({api.istTodayIso()} in IST)</span>}
                 </div>
                 <div className="att-field">
                   <span className="att-flabel">Class</span>
@@ -276,7 +299,7 @@ export default function Attendance() {
                     </div>
                     <button
                       className="btn primary att-submit"
-                      disabled={busy || !storageDate || !sectionId}
+                      disabled={busy || !storageDate || !isToday || !sectionId}
                       onClick={submit}
                     >
                       {busy ? 'Saving...' : 'Submit attendance'}

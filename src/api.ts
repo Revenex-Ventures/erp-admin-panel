@@ -1,8 +1,8 @@
 import { supabase } from './supabase';
 import type { Expense, PtaMember, PtaMeeting, SchoolProfile,
-  AdminAccountResult, Assignment, AttendanceRow, AuditLog, CreateAccountInput, ErpNotification, Exam,
+  AdminAccountResult, Assignment, AttendanceRow, AttendanceStatus, AuditLog, CreateAccountInput, ErpNotification, Exam,
   FeeReceipt, FeeRecord, FileMeta, InventoryAsset, Klass, LeaveRequest, LibraryBook, MarkRow, Notice,
-  ParentStudentLink, Profile, RazorpayOrder, School, SchoolEvent, Section, SectionTeacher,
+  NoticeAudience, NoticeCategory, ParentStudentLink, Profile, RazorpayOrder, School, SchoolEvent, Section, SectionTeacher,
   Student, StudyMaterial, Subject, Teacher, Timetable, TransportRoute,
 } from './types';
 
@@ -78,12 +78,31 @@ export async function listAttendance(ctx: Ctx): Promise<AttendanceRow[]> {
 }
 
 // Roll-call slot shared with the Android app; admin marking lands in the same
-// daily record a class teacher would produce (migration 0004 shape).
+// daily record a class teacher would produce.
 export const ATTENDANCE_SLOT = 'Morning Roll Call';
 
-export async function listAttendanceFor(ctx: Ctx, sectionId: string, date: string): Promise<AttendanceRow[]> {
+// Today's calendar date in the school's timezone. The attendance RPC only
+// accepts this date; historical corrections need the reviewed workflow.
+export function istTodayIso(): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+export interface AttendanceEntry {
+  studentId: string;
+  status: AttendanceStatus;
+  expectedVersion: number;
+  remark?: string;
+}
+
+export async function listAttendanceFor(ctx: Ctx, sectionId: string, dateIso: string): Promise<AttendanceRow[]> {
+  // record_date is the schema's canonical day (generated from attendance_date),
+  // so legacy date labels still resolve to the same roll call.
   const { data, error } = await scoped('attendance', ctx)
-    .eq('section_id', sectionId).eq('attendance_date', date).eq('session_slot', ATTENDANCE_SLOT);
+    .eq('section_id', sectionId).eq('record_date', dateIso).eq('session_slot', ATTENDANCE_SLOT);
   if (error) throw error;
   return (data ?? []) as AttendanceRow[];
 }
@@ -111,36 +130,28 @@ export async function listSectionAttendance(ctx: Ctx, sectionId: string): Promis
   return (data ?? []) as AttendanceRow[];
 }
 
+// The Android schema revokes direct attendance writes (migration 17). Every
+// roll call goes through save_roll_call, which validates the roster, enforces
+// today's date and applies each student's optimistic version.
 export async function saveAttendance(
-  ctx: Ctx,
   sectionId: string,
-  date: string,
-  records: { student: Student; status: 'PRESENT' | 'ABSENT' }[],
-) {
-  // Same row shape and id convention as the Android app (SupabaseDataSource.saveRollCall),
-  // so panel and app read each other's roll calls. Upsert on the natural key lets the
-  // admin correct a roll call already marked from the app without duplicating rows.
-  const rows = records.map(({ student, status }) => ({
-    id: `${student.id}_${ctx.sessionId}_${date}_${ATTENDANCE_SLOT}`,
-    school_id: ctx.schoolId,
-    session_id: ctx.sessionId,
-    section_id: sectionId,
-    student_id: student.id,
-    attendance_date: date,
-    session_slot: ATTENDANCE_SLOT,
-    status,
-    payload: {
-      studentId: student.id,
-      studentName: student.payload.name,
-      rollNumber: student.payload.rollNumber ?? 0,
+  dateIso: string,
+  entries: AttendanceEntry[],
+): Promise<AttendanceRow[]> {
+  if (!entries.length) return [];
+  const { data, error } = await supabase.rpc('save_roll_call', {
+    p_section: sectionId,
+    p_date: dateIso,
+    p_slot: ATTENDANCE_SLOT,
+    p_entries: entries.map(({ studentId, status, expectedVersion, remark }) => ({
+      student_id: studentId,
       status,
-      remark: '',
-    },
-  }));
-  if (!rows.length) return;
-  const { error } = await supabase.from('attendance')
-    .upsert(rows, { onConflict: 'student_id,session_id,attendance_date,session_slot' });
+      expected_version: expectedVersion,
+      remark: remark ?? '',
+    })),
+  });
   if (error) throw error;
+  return (data ?? []) as AttendanceRow[];
 }
 
 export async function listMarks(ctx: Ctx): Promise<MarkRow[]> {
@@ -259,14 +270,41 @@ export async function updateFeeRecord(rec: FeeRecord, payload: FeeRecord['payloa
   if (error) throw error;
 }
 
-export async function saveNotice(ctx: Ctx, notice: Notice) {
-  const row = { id: notice.id, school_id: ctx.schoolId, session_id: ctx.sessionId, payload: notice.payload };
-  const { error } = await supabase.from('notices').upsert(row);
-  if (error) throw error;
+export interface NoticeInput {
+  id: string;
+  title: string;
+  content: string;
+  category: NoticeCategory;
+  audience: NoticeAudience;
+  sectionId: string | null;
+  expectedVersion: number;
+  isImportant?: boolean;
 }
 
+// Android migration 18 revokes direct notice writes. write_notice rebuilds the
+// payload (author, date, target class), enforces the audience vocabulary and
+// applies the loaded version so a stale edit cannot overwrite a newer notice.
+export async function saveNotice(input: NoticeInput): Promise<Notice> {
+  const { data, error } = await supabase.rpc('write_notice', {
+    p_id: input.id,
+    p_payload: {
+      title: input.title,
+      content: input.content,
+      category: input.category,
+      isImportant: input.isImportant ?? false,
+    },
+    p_audience: input.audience,
+    p_section: input.audience === 'Class' ? input.sectionId : null,
+    p_expected_version: input.expectedVersion,
+  });
+  if (error) throw error;
+  return data as Notice;
+}
+
+// decide_leave is the single audited path; its UPDATE trigger writes exactly
+// one audit row per decision.
 export async function reviewLeave(leaveId: string, status: 'APPROVED' | 'REJECTED', remark: string) {
-  const { error } = await supabase.rpc('review_leave', { p_leave: leaveId, p_status: status, p_remark: remark });
+  const { error } = await supabase.rpc('decide_leave', { p_id: leaveId, p_status: status, p_remark: remark });
   if (error) throw error;
 }
 
