@@ -42,24 +42,61 @@ export function statusTone(status: string): 'ok' | 'warn' | 'bad' | 'neutral' {
   }
 }
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+// Dialog semantics: role, accessible name, Escape to close, focus moved in on open,
+// Tab kept inside, focus returned to the opener on close. Stacked dialogs are fine:
+// only the topmost one handles Escape.
 export function Modal({ title, onClose, children, wide }: {
   title: string; onClose: () => void; children: React.ReactNode; wide?: boolean;
 }) {
+  const titleId = React.useId();
+  const box = React.useRef<HTMLDivElement>(null);
+  const closeRef = React.useRef(onClose);
+  closeRef.current = onClose;
+  React.useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const node = box.current;
+    const first = node?.querySelector<HTMLElement>(FOCUSABLE);
+    (first ?? node)?.focus();
+    function onKey(e: KeyboardEvent) {
+      if (!node) return;
+      const all = Array.from(document.querySelectorAll('[role="dialog"]'));
+      if (all[all.length - 1] !== node) return;
+      if (e.key === 'Escape') { e.stopPropagation(); closeRef.current(); return; }
+      if (e.key !== 'Tab') return;
+      const items = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE));
+      if (items.length === 0) { e.preventDefault(); return; }
+      const firstItem = items[0], lastItem = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === firstItem) { e.preventDefault(); lastItem.focus(); }
+      else if (!e.shiftKey && document.activeElement === lastItem) { e.preventDefault(); firstItem.focus(); }
+    }
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('keydown', onKey); opener?.focus?.(); };
+  }, []);
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" style={wide ? { maxWidth: 720 } : undefined} onClick={(e) => e.stopPropagation()}>
-        <h3>{title}</h3>
+      <div ref={box} className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+        style={wide ? { maxWidth: 720 } : undefined} onClick={(e) => e.stopPropagation()}>
+        <h3 id={titleId}>{title}</h3>
         {children}
       </div>
     </div>
   );
 }
 
+// Ties the label to its control when the field wraps exactly one input, select or textarea.
 export function Field({ label, children, inline }: { label: string; children: React.ReactNode; inline?: boolean }) {
+  const generated = React.useId();
+  const only = React.Children.count(children) === 1 && React.isValidElement(children) ? children : null;
+  const isControl = !!only && typeof only.type === 'string' && ['input', 'select', 'textarea'].includes(only.type);
+  const ownId = isControl ? (only!.props as { id?: string }).id : undefined;
+  const id = ownId ?? generated;
+  const control = isControl && !ownId ? React.cloneElement(only as React.ReactElement<{ id?: string }>, { id }) : children;
   return (
     <div className={inline ? 'field inline' : 'field'}>
-      <label>{label}</label>
-      {children}
+      <label htmlFor={isControl ? id : undefined}>{label}</label>
+      {control}
     </div>
   );
 }

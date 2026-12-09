@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Lint, type check, build, component tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+      - name: Edge Function tests (no database)
+        run: node --test supabase/functions/admin-accounts/core.test.mjs
+
+  database:
+    name: Migrations, RLS, workflows (PGlite)
+    runs-on: ubuntu-latest
+    # The shared base schema lives in the Android repository. Add a repository secret
+    # ANDROID_REPO_TOKEN (read-only access to that repo) and a variable ANDROID_REPO
+    # (for example your-org/revenex-android). Without them this job reports itself as
+    # skipped instead of passing.
+    steps:
+      - name: Check configuration
+        id: cfg
+        env:
+          TOKEN: ${{ secrets.ANDROID_REPO_TOKEN }}
+          REPO: ${{ vars.ANDROID_REPO }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$REPO" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Database suites NOT RUN: ANDROID_REPO_TOKEN or ANDROID_REPO is not set."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.configured == 'true'
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.configured == 'true'
+        with:
+          repository: ${{ vars.ANDROID_REPO }}
+          token: ${{ secrets.ANDROID_REPO_TOKEN }}
+          path: android
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.configured == 'true'
+        with:
+          node-version: 22
+      - name: Install the Android test dependencies (PGlite)
+        if: steps.cfg.outputs.configured == 'true'
+        working-directory: android/supabase/tests
+        run: npm ci
+      - name: Run all database suites
+        if: steps.cfg.outputs.configured == 'true'
+        env:
+          REVENEX_ANDROID_DIR: ${{ github.workspace }}/android
+        run: node validation/run-all.mjs
