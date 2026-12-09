@@ -60,7 +60,7 @@ async function run() {
   // 4. Admin Panel Migrations (0009-0018)
   const adminMigDir = join(panelDir, 'supabase/migrations');
   const adminFiles = (await readdir(adminMigDir)).filter(f => f.endsWith('.sql')).sort();
-  assert.equal(adminFiles.length, 10, 'Expected exactly 10 Admin panel migrations');
+  assert.ok(adminFiles.length >= 10, 'Expected at least the 10 original Admin panel migrations');
   for (const f of adminFiles) {
     const content = await readFile(resolve(adminMigDir, f), 'utf8');
     await db.exec(content);

@@ -24,11 +24,16 @@ export default function NextYearFees() {
     () => (targetId ? api.listFeeDrafts(targetId) : Promise.resolve([])),
     [targetId, reloadKey],
   );
+  const approval = useAsync(
+    () => (targetId ? api.feePublicationStatus(targetId) : Promise.resolve(null)),
+    [targetId, reloadKey],
+  );
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [copyResult, setCopyResult] = useState<string | null>(null);
   const [publishResult, setPublishResult] = useState<string | null>(null);
-  const [confirmPublish, setConfirmPublish] = useState<{ total: number; eligible: number; unmapped: string[] } | null>(null);
+  const [dialog, setDialog] = useState<{ mode: 'approve' | 'publish'; preview: { total: number; eligible: number; unmapped: string[] } } | null>(null);
+  const [note, setNote] = useState('');
   const [editing, setEditing] = useState<api.FeeDraft | null>(null);
   const [form, setForm] = useState<EditForm>({ tuition: '', exam: '', transport: '', labLibrary: '', discount: '', dueDate: '' });
 
@@ -71,7 +76,51 @@ export default function NextYearFees() {
       if (r.skipped > 0) parts.push(`${r.skipped} already had fee records and were left untouched.`);
       if (r.unmapped.length > 0) parts.push(`${r.unmapped.length} student${r.unmapped.length === 1 ? ' was' : 's were'} skipped (not enrolled in ${chosen.name} yet): ${r.unmapped.join(', ')}.`);
       setPublishResult(parts.join(' '));
-      setConfirmPublish(null);
+      setDialog(null);
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      setActionError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openDialog(mode: 'approve' | 'publish') {
+    if (!chosen) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      const preview = await api.feeDraftPreview(chosen.id);
+      setNote('');
+      setDialog({ mode, preview });
+    } catch (err) {
+      setActionError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runApprove() {
+    if (!chosen) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await api.approveFeePublication(chosen.id, note.trim());
+      setDialog(null);
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      setActionError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runRevoke() {
+    if (!chosen) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await api.revokeFeePublication(chosen.id);
       setReloadKey((k) => k + 1);
     } catch (err) {
       setActionError((err as Error).message);
@@ -120,7 +169,7 @@ export default function NextYearFees() {
     <div>
       <div className="toolbar">
         <div className="muted" style={{ fontSize: 13 }}>
-          Copy this session's fee structure into the next session as an editable draft. Drafts are not bills: nothing is charged from them. Publishing (which creates real bills for students actually enrolled in the new session) stays unavailable until it is approved.
+          Copy this session's fee structure into the next session as an editable draft. Drafts are not bills: nothing is charged from them. Publishing creates real bills for students actually enrolled in the new session, and needs an explicit approval that the database checks.
         </div>
       </div>
 
@@ -144,23 +193,36 @@ export default function NextYearFees() {
           </div>
         )}
         {copyResult && <p className="muted" style={{ marginTop: 10 }}>{copyResult}</p>}
-        {actionError && !editing && !confirmPublish && <ErrorBox message={actionError} />}
+        {actionError && !editing && !dialog && <ErrorBox message={actionError} />}
       </Card>
 
       {chosen && (
         <Card
           title={`Draft: ${chosen.name} (${drafts.length})`}
           actions={openDrafts.length > 0 ? (
-            <button className="btn" disabled title="Publishing creates real fee obligations; it stays unavailable until approved.">
-              Publish unavailable
-            </button>
+            approval.data?.approved ? (
+              <>
+                <button className="btn" disabled={busy} onClick={runRevoke}>Withdraw approval</button>
+                <button className="btn primary" disabled={busy} onClick={() => openDialog('publish')}>Publish…</button>
+              </>
+            ) : (
+              <button className="btn" disabled={busy} onClick={() => openDialog('approve')}>Approve publishing…</button>
+            )
           ) : undefined}
         >
+          {draft.error && <ErrorBox message={draft.error} />}
+          {approval.error && <ErrorBox message={approval.error} />}
+          {approval.data?.approved && (
+            <p className="hint">
+              Publishing approved{approval.data.approved_by ? ` by ${approval.data.approved_by}` : ''} until {new Date(approval.data.expires_at ?? '').toLocaleString()}. The approval is used up by one publish.
+              {approval.data.note ? ` Note: ${approval.data.note}` : ''}
+            </p>
+          )}
           {draft.loading ? <Spinner /> : drafts.length === 0 ? (
             <Empty>No draft records yet. Use Copy as draft above.</Empty>
           ) : (
             <>
-            <p className="hint">Discounts do not carry over automatically: every draft starts at ₹0, with last year's discount shown for review only. Re-apply each one deliberately via Adjust. Drafts are not bills, and publishing stays unavailable until it is approved.</p>
+            <p className="hint">Discounts do not carry over automatically: every draft starts at ₹0, with last year's discount shown for review only. Re-apply each one deliberately via Adjust. Drafts are not bills, and publishing needs an approval first.</p>
             <table className="data">
               <thead><tr><th>Student</th><th className="col-min">Class (this year)</th><th className="col-min" style={{ textAlign: 'right' }}>Discount</th><th style={{ textAlign: 'right' }}>Total</th><th className="col-min">Due date</th><th className="col-min">Status</th><th className="sticky-action" /></tr></thead>
               <tbody>
@@ -190,17 +252,31 @@ export default function NextYearFees() {
         </Card>
       )}
 
-      {confirmPublish && chosen && (
-        <Modal title={`Publish fee structure to ${chosen.name}`} onClose={() => setConfirmPublish(null)}>
+      {dialog && chosen && (
+        <Modal title={dialog.mode === 'approve' ? `Approve publishing to ${chosen.name}` : `Publish fee structure to ${chosen.name}`} onClose={() => setDialog(null)}>
           <p>
-            {confirmPublish.eligible} of {confirmPublish.total} drafted student{confirmPublish.total === 1 ? '' : 's'} {confirmPublish.eligible === 1 ? 'is' : 'are'} enrolled in {chosen.name} and will receive a fee record.
-            {confirmPublish.unmapped.length > 0 && ` Not enrolled yet, staying as drafts: ${confirmPublish.unmapped.join(', ')}.`}
+            {dialog.preview.eligible} of {dialog.preview.total} drafted student{dialog.preview.total === 1 ? '' : 's'} {dialog.preview.eligible === 1 ? 'is' : 'are'} enrolled in {chosen.name} and will receive a fee record.
+            {dialog.preview.unmapped.length > 0 && ` Not enrolled yet, staying as drafts: ${dialog.preview.unmapped.join(', ')}.`}
           </p>
-          <p className="muted" style={{ fontSize: 12.5 }}>This cannot be undone from the panel.</p>
+          {dialog.mode === 'approve' && (
+            <>
+              <p className="muted" style={{ fontSize: 12.5 }}>
+                Publishing creates real bills. This approval lasts 24 hours and is used up by one publish. Confirm that the discounts and due dates have been reviewed.
+              </p>
+              <Field label="Approval note (optional)">
+                <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+              </Field>
+            </>
+          )}
+          {dialog.mode === 'publish' && <p className="muted" style={{ fontSize: 12.5 }}>This cannot be undone from the panel.</p>}
           <ErrorBox message={actionError} />
           <div className="actions">
-            <button type="button" className="btn" onClick={() => setConfirmPublish(null)}>Cancel</button>
-            <button type="button" className="btn primary" disabled={busy || confirmPublish.eligible === 0} onClick={runPublish}>{busy ? 'Publishing…' : 'Publish'}</button>
+            <button type="button" className="btn" onClick={() => setDialog(null)}>Cancel</button>
+            {dialog.mode === 'approve' ? (
+              <button type="button" className="btn primary" disabled={busy || dialog.preview.eligible === 0} onClick={runApprove}>{busy ? 'Approving…' : 'Approve'}</button>
+            ) : (
+              <button type="button" className="btn primary" disabled={busy || dialog.preview.eligible === 0} onClick={runPublish}>{busy ? 'Publishing…' : 'Publish'}</button>
+            )}
           </div>
         </Modal>
       )}

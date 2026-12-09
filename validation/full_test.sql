@@ -121,7 +121,7 @@ select pg_temp.expect_err('N9 teacher copy denied', $$set request.jwt.claim.sub=
 select pg_temp.expect_err('N10 unknown session rejected', $$set request.jwt.claim.sub='11111111-1111-1111-1111-111111111111'; select public.copy_fee_structure('ses_nope')$$, 'Unknown target session');
 set request.jwt.claim.sub='11111111-1111-1111-1111-111111111111';
 select 'preview0='||public.fee_draft_preview('ses_a27')::text;
-select 'publish0='||public.publish_fee_structure('ses_a27')::text;
+select pg_temp.expect_err('N5a publish without approval denied (migration 19)', $$select public.publish_fee_structure('ses_a27')$$, 'needs a current approval');
 reset role;
 select pg_temp.ok('N1 copy made drafts only: zero fee_records in ses_a27', not exists(select 1 from public.fee_records where session_id='ses_a27'));
 select pg_temp.ok('N2 drafts: 3 rows, discount reset 0, prior 25000 kept, admissionNumber captured',
@@ -136,8 +136,9 @@ insert into public.students(id,school_id,session_id,section_id,payload) values
  ('stu_a1_27','sch_a','ses_a27','sec_a10n','{"name":"Alpha Student","admissionNumber":"A001","rollNumber":1,"division":"A"}');
 set role authenticated; set request.jwt.claim.sub='11111111-1111-1111-1111-111111111111';
 select 'preview1='||public.fee_draft_preview('ses_a27')::text;
+select 'approve='||public.approve_fee_publication('ses_a27','suite approval')::text;
 select 'publish1='||public.publish_fee_structure('ses_a27')::text;
-select 'publish2='||public.publish_fee_structure('ses_a27')::text;
+select pg_temp.expect_err('N8a second publish needs a fresh approval', $$select public.publish_fee_structure('ses_a27')$$, 'needs a current approval');
 reset role;
 select pg_temp.ok('N7 publish mapped via admissionNumber to real target student/section, clean state',
   (select student_id='stu_a1_27' and section_id='sec_a10n' and payload->>'paidAmount'='0' and payload->>'status'='PENDING'

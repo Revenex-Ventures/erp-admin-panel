@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fx = JSON.parse(fs.readFileSync(path.join(here, 'fixtures.json'), 'utf8'));
+const openApproval = (session) => (fx.fee_publication_approvals || []).find((a) => a.session_id === session && !a.consumed_at && !a.revoked_at && Date.parse(a.expires_at) > Date.now());
+
 
 const USER = { id: 'p1', email: 'principal@revenex.demo', aud: 'authenticated', role: 'authenticated' };
 const SESSION = {
@@ -288,9 +290,34 @@ const server = http.createServer(async (req, res) => {
     const unmapped = drafts.filter((d) => !adm(d) || !(fx.students || []).some((s) => s.session_id === d.session_id && String(s.payload?.admissionNumber ?? '').trim().toLowerCase() === adm(d))).map((d) => d.payload.studentName);
     return send(200, { total: drafts.length, eligible: drafts.length - unmapped.length, unmapped });
   }
+  if (u.pathname === '/rest/v1/rpc/fee_publication_status' && req.method === 'POST') {
+    const body = await readBody(req);
+    const ap = openApproval(body?.p_session);
+    return send(200, ap ? { approved: true, session: body.p_session, approval_id: ap.id, approved_at: ap.approved_at, expires_at: ap.expires_at, approved_by: 'Principal', note: ap.note } : { approved: false, session: body?.p_session });
+  }
+  if (u.pathname === '/rest/v1/rpc/approve_fee_publication' && req.method === 'POST') {
+    const body = await readBody(req);
+    const drafts = (fx.fee_structure_drafts || []).filter((d) => d.session_id === body?.p_session && d.status === 'DRAFT').length;
+    if (!(fx.academic_sessions || []).some((s) => s.id === body?.p_session)) return send(400, { message: 'Unknown session', code: '23514' });
+    if (drafts === 0) return send(400, { message: 'There are no drafts to approve', code: '23514' });
+    for (const a of (fx.fee_publication_approvals ??= [])) if (a.session_id === body.p_session && !a.consumed_at && !a.revoked_at) a.revoked_at = new Date().toISOString();
+    const now = Date.now();
+    const ap = { id: 'apr_' + now, session_id: body.p_session, approved_at: new Date(now).toISOString(), expires_at: new Date(now + 24 * 3600e3).toISOString(), note: String(body.p_note ?? ''), consumed_at: null, revoked_at: null };
+    fx.fee_publication_approvals.push(ap);
+    return send(200, { approval_id: ap.id, session: ap.session_id, expires_at: ap.expires_at, drafts });
+  }
+  if (u.pathname === '/rest/v1/rpc/revoke_fee_publication' && req.method === 'POST') {
+    const body = await readBody(req);
+    const ap = openApproval(body?.p_session);
+    if (ap) ap.revoked_at = new Date().toISOString();
+    return send(200, { revoked: ap ? 1 : 0, session: body?.p_session });
+  }
   if (u.pathname === '/rest/v1/rpc/publish_fee_structure' && req.method === 'POST') {
     const body = await readBody(req);
     const target = body?.p_session;
+    const approval = openApproval(target);
+    if (!approval) return send(403, { message: 'Publishing needs a current approval for this session', code: '42501' });
+    approval.consumed_at = new Date().toISOString();
     let published = 0, skipped = 0; const unmapped = [];
     for (const d of (fx.fee_structure_drafts || []).filter((x) => x.session_id === target && x.status === 'DRAFT')) {
       const admKey = String(d.payload.admissionNumber ?? '').trim().toLowerCase();
@@ -306,7 +333,7 @@ const server = http.createServer(async (req, res) => {
       d.status = 'PUBLISHED'; d.published_at = new Date().toISOString();
       published++;
     }
-    return send(200, { published, skipped, unmapped, session: target });
+    return send(200, { published, skipped, unmapped, session: target, approval_id: approval.id });
   }
   if (u.pathname.startsWith('/rest/v1/rpc/')) return send(200, null);
   send(404, { message: 'not mocked: ' + u.pathname });

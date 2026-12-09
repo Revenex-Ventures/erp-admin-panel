@@ -369,12 +369,42 @@ export async function feeDraftPreview(sessionId: string): Promise<{ total: numbe
   return data as { total: number; eligible: number; unmapped: string[] };
 }
 
+export interface FeePublicationStatus {
+  approved: boolean;
+  session: string;
+  approval_id?: string;
+  approved_at?: string;
+  expires_at?: string;
+  approved_by?: string;
+  note?: string;
+}
+
+// Publishing is enforced server-side: the RPC refuses unless an unexpired,
+// unused approval exists for the session (migration 202612010019). Approvals
+// last 24 hours and are consumed by one publish.
+export async function feePublicationStatus(sessionId: string): Promise<FeePublicationStatus> {
+  const { data, error } = await supabase.rpc('fee_publication_status', { p_session: sessionId });
+  if (error) throw error;
+  return data as FeePublicationStatus;
+}
+
+export async function approveFeePublication(sessionId: string, note = ''): Promise<{ approval_id: string; session: string; expires_at: string; drafts: number }> {
+  const { data, error } = await supabase.rpc('approve_fee_publication', { p_session: sessionId, p_note: note });
+  if (error) throw error;
+  return data as { approval_id: string; session: string; expires_at: string; drafts: number };
+}
+
+export async function revokeFeePublication(sessionId: string): Promise<void> {
+  const { error } = await supabase.rpc('revoke_fee_publication', { p_session: sessionId });
+  if (error) throw error;
+}
+
 // Creates real fee obligations for students enrolled in the target session.
-// Requires separate owner approval before production use.
-export async function publishFeeStructure(sessionId: string): Promise<{ published: number; skipped: number; unmapped: string[]; session: string }> {
+// Needs a current approval (see approveFeePublication); the database refuses otherwise.
+export async function publishFeeStructure(sessionId: string): Promise<{ published: number; skipped: number; unmapped: string[]; session: string; approval_id?: string }> {
   const { data, error } = await supabase.rpc('publish_fee_structure', { p_session: sessionId });
   if (error) throw error;
-  return data as { published: number; skipped: number; unmapped: string[]; session: string };
+  return data as { published: number; skipped: number; unmapped: string[]; session: string; approval_id?: string };
 }
 
 // ---- counter billing (enabled by supabase/migrations/202611180010_counter_payments.sql) ----
