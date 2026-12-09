@@ -17,7 +17,14 @@ export interface Profile {
 
 export interface School { id: string; name: string; }
 export interface AcademicSession { id: string; school_id: string; name: string; starts_on?: string | null; ends_on?: string | null; }
-export interface SchoolProfile { school_id: string; payload: { address?: string; phone?: string; email?: string; website?: string } }
+export interface SchoolPolicy {
+  photoRequired?: boolean;
+  domicileMode?: 'OFF' | 'OPTIONAL' | 'REQUIRED';
+  capacityMode?: 'OFF' | 'WARN' | 'ENFORCE';
+  sectionCapacity?: number;
+  admissionPrefix?: string;
+}
+export interface SchoolProfile { school_id: string; payload: { address?: string; phone?: string; email?: string; website?: string; policy?: SchoolPolicy } }
 export interface PtaMember { id: string; school_id: string; session_id: string; payload: { name: string; role?: string; phone?: string; email?: string; note?: string } }
 export interface PtaMeeting { id: string; school_id: string; session_id: string; payload: { title: string; date?: string; agenda?: string; minutes?: string; status?: string } }
 export interface Klass { id: string; school_id: string; session_id: string; grade: string; }

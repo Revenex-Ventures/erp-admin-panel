@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { Expense, PtaMember, PtaMeeting, SchoolProfile,
+import type { Expense, PtaMember, PtaMeeting, SchoolPolicy, SchoolProfile,
   AdmissionAllocation, AdmissionApplication, AdmissionDocCategory, AdmissionDocument, AdmissionDuplicate, AdmissionEvent, AdmissionPayload,
   AdminAccountResult, Assignment, AttendanceRow, AttendanceStatus, AuditLog, CreateAccountInput, ErpNotification, Exam,
   FeeReceipt, FeeRecord, FileMeta, InventoryAsset, Klass, LeaveRequest, LibraryBook, MarkRow, Notice,
@@ -643,9 +643,18 @@ export async function getSchoolProfile(schoolId: string): Promise<SchoolProfile 
   return (data?.[0] ?? null) as SchoolProfile | null;
 }
 
+// Merges into the stored payload so editing contact details never drops the
+// admissions policy (or any other key) kept in the same record.
 export async function saveSchoolProfile(schoolId: string, payload: SchoolProfile['payload']) {
-  const { error } = await supabase.from('school_profile').upsert({ school_id: schoolId, payload });
+  const current = await getSchoolProfile(schoolId);
+  const { error } = await supabase.from('school_profile').upsert({ school_id: schoolId, payload: { ...(current?.payload ?? {}), ...payload } });
   if (error) throw error;
+}
+
+export async function saveSchoolPolicy(policy: SchoolPolicy): Promise<Required<SchoolPolicy>> {
+  const { data, error } = await supabase.rpc('save_school_policy', { p_policy: policy });
+  if (error) throw error;
+  return data as Required<SchoolPolicy>;
 }
 
 export async function updateSessionDates(schoolId: string, sessionId: string, startsOn: string, endsOn: string) {

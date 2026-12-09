@@ -14,6 +14,9 @@ export default function Settings() {
   const [datesOpen, setDatesOpen] = useState(false);
   const [pform, setPform] = useState({ address: '', phone: '', email: '', website: '' });
   const [dform, setDform] = useState({ starts: '', ends: '' });
+  const [policyOpen, setPolicyOpen] = useState(false);
+  const [polForm, setPolForm] = useState({ photoRequired: false, domicileMode: 'OPTIONAL', capacityMode: 'WARN', sectionCapacity: '0', admissionPrefix: 'ADM' });
+  const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -48,6 +51,37 @@ export default function Settings() {
         address: pform.address.trim(), phone: pform.phone.trim(), email, website: pform.website.trim(),
       });
       setProfileOpen(false);
+      schoolProfile.reload();
+    } catch (err) {
+      setActionError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const pol = sp.policy ?? {};
+  const polView = {
+    photoRequired: pol.photoRequired ?? false, domicileMode: pol.domicileMode ?? 'OPTIONAL', capacityMode: pol.capacityMode ?? 'WARN',
+    sectionCapacity: pol.sectionCapacity ?? 0, admissionPrefix: pol.admissionPrefix ?? 'ADM',
+  };
+  function openPolicy() {
+    setPolForm({ ...polView, sectionCapacity: String(polView.sectionCapacity) });
+    setActionError(null);
+    setPolicyOpen(true);
+  }
+  async function savePolicy(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setActionError(null);
+    try {
+      const cap = Number(polForm.sectionCapacity);
+      if (!Number.isInteger(cap) || cap < 0 || cap > 999) throw new Error('Section capacity must be a whole number from 0 to 999');
+      await api.saveSchoolPolicy({
+        photoRequired: polForm.photoRequired, domicileMode: polForm.domicileMode as 'OFF' | 'OPTIONAL' | 'REQUIRED',
+        capacityMode: polForm.capacityMode as 'OFF' | 'WARN' | 'ENFORCE', sectionCapacity: cap, admissionPrefix: polForm.admissionPrefix.trim(),
+      });
+      setPolicyOpen(false);
+      setNotice('Admissions policy saved.');
       schoolProfile.reload();
     } catch (err) {
       setActionError((err as Error).message);
@@ -99,6 +133,47 @@ export default function Settings() {
         {row('Ends', fmtDate(session?.ends_on))}
         <div className="hint" style={{ marginTop: 8 }}>Dates are saved on the academic-session record for {session?.name ?? ctx.sessionId}.</div>
       </Card>
+
+      <Card title="Admissions policy" actions={<button className="btn" onClick={openPolicy}>Edit</button>}>
+        {row('Photo', polView.photoRequired ? 'Required before an application can be submitted' : 'Optional')}
+        {row('Domicile', polView.domicileMode === 'REQUIRED' ? 'State required before submitting' : polView.domicileMode === 'OFF' ? 'Not collected' : 'Optional')}
+        {row('Section capacity', polView.sectionCapacity === 0 ? 'No limit set' : `${polView.sectionCapacity} students per section`)}
+        {row('When a section is full', polView.capacityMode === 'ENFORCE' ? 'Block the allocation' : polView.capacityMode === 'OFF' ? 'Ignore capacity' : 'Warn, but allow')}
+        {row('Admission number prefix', polView.admissionPrefix)}
+        <div className="hint" style={{ marginTop: 8 }}>These are this school's own rules. Nothing here is a legal requirement; set them to match your school's approved admission policy.</div>
+      </Card>
+      {notice && <p className="hint" role="status">{notice}</p>}
+
+      {policyOpen && (
+        <Modal title="Admissions policy" onClose={() => setPolicyOpen(false)}>
+          <form onSubmit={savePolicy}>
+            <div className="form-grid">
+              <Field label="Photo">
+                <select value={polForm.photoRequired ? 'yes' : 'no'} onChange={(e) => setPolForm({ ...polForm, photoRequired: e.target.value === 'yes' })}>
+                  <option value="no">Optional</option><option value="yes">Required to submit</option>
+                </select>
+              </Field>
+              <Field label="Domicile">
+                <select value={polForm.domicileMode} onChange={(e) => setPolForm({ ...polForm, domicileMode: e.target.value })}>
+                  <option value="OFF">Not collected</option><option value="OPTIONAL">Optional</option><option value="REQUIRED">Required to submit</option>
+                </select>
+              </Field>
+              <Field label="Students per section (0 = no limit)"><input type="number" min="0" max="999" value={polForm.sectionCapacity} onChange={(e) => setPolForm({ ...polForm, sectionCapacity: e.target.value })} /></Field>
+              <Field label="When a section is full">
+                <select value={polForm.capacityMode} onChange={(e) => setPolForm({ ...polForm, capacityMode: e.target.value })}>
+                  <option value="OFF">Ignore capacity</option><option value="WARN">Warn, but allow</option><option value="ENFORCE">Block the allocation</option>
+                </select>
+              </Field>
+              <Field label="Admission number prefix"><input maxLength={12} value={polForm.admissionPrefix} onChange={(e) => setPolForm({ ...polForm, admissionPrefix: e.target.value })} required /></Field>
+            </div>
+            {actionError && <ErrorBox message={actionError} />}
+            <div className="modal-actions">
+              <button type="button" className="btn" onClick={() => setPolicyOpen(false)}>Cancel</button>
+              <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       {profileOpen && (
         <Modal title="Edit school profile" onClose={() => setProfileOpen(false)}>

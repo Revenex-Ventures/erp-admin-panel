@@ -344,6 +344,26 @@ const server = http.createServer(async (req, res) => {
     }
     return send(200, { published, skipped, unmapped, session: target, approval_id: approval.id });
   }
+  if (u.pathname === '/rest/v1/rpc/save_school_policy' && req.method === 'POST') {
+    const b = (await readBody(req)) ?? {};
+    const pol = b.p_policy;
+    const allowed = ['photoRequired', 'domicileMode', 'capacityMode', 'sectionCapacity', 'admissionPrefix'];
+    if (!pol || typeof pol !== 'object' || Array.isArray(pol) || Object.keys(pol).some((k) => !allowed.includes(k))) return send(400, { message: 'Invalid policy', code: '23514' });
+    if ('photoRequired' in pol && typeof pol.photoRequired !== 'boolean') return send(400, { message: 'photoRequired must be true or false', code: '23514' });
+    if ('domicileMode' in pol && !['OFF', 'OPTIONAL', 'REQUIRED'].includes(String(pol.domicileMode).toUpperCase())) return send(400, { message: 'domicileMode must be OFF, OPTIONAL or REQUIRED', code: '23514' });
+    if ('capacityMode' in pol && !['OFF', 'WARN', 'ENFORCE'].includes(String(pol.capacityMode).toUpperCase())) return send(400, { message: 'capacityMode must be OFF, WARN or ENFORCE', code: '23514' });
+    if ('sectionCapacity' in pol && !(Number.isInteger(pol.sectionCapacity) && pol.sectionCapacity >= 0 && pol.sectionCapacity <= 999)) return send(400, { message: 'sectionCapacity must be a whole number from 0 to 999', code: '23514' });
+    if ('admissionPrefix' in pol && !/^[A-Za-z0-9-]{1,12}$/.test(String(pol.admissionPrefix).trim())) return send(400, { message: 'admissionPrefix must be 1 to 12 letters, digits or hyphens', code: '23514' });
+    const rows = (fx.school_profile ??= []);
+    let row = rows.find((r) => r.school_id === 'revenex_demo');
+    if (!row) rows.push((row = { school_id: 'revenex_demo', payload: {} }));
+    const cur = row.payload.policy ?? {};
+    const next = { ...cur, ...pol };
+    if (next.domicileMode) next.domicileMode = String(next.domicileMode).toUpperCase();
+    if (next.capacityMode) next.capacityMode = String(next.capacityMode).toUpperCase();
+    row.payload.policy = next;
+    return send(200, { photoRequired: false, domicileMode: 'OPTIONAL', capacityMode: 'WARN', sectionCapacity: 0, admissionPrefix: 'ADM', ...next });
+  }
   // ---- parent links ----
   if (u.pathname === '/rest/v1/rpc/link_parent_student' && req.method === 'POST') {
     const b = (await readBody(req)) ?? {};
