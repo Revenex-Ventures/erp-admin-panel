@@ -2,6 +2,15 @@ import { useMemo, useState } from 'react';
 import { useAuth } from '../auth';
 import * as api from '../api';
 import { Card, Empty, ErrorBox, Field, Pill, Spinner, Stat, rupees, useAsync } from '../components/ui';
+import { downloadCsv } from '../lib/csv';
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// Attendance stores the Android display date, e.g. "05 Nov 2026"; convert to ISO for range checks.
+function labelToIso(label: string): string {
+  const m = label.match(/^(\d{1,2}) (\w{3}) (\d{4})$/);
+  if (!m || !MON.includes(m[2])) return '';
+  return `${m[3]}-${String(MON.indexOf(m[2]) + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+}
 
 export default function Reports() {
   const { profile } = useAuth();
@@ -17,6 +26,8 @@ export default function Reports() {
   const [tab, setTab] = useState<'attendance' | 'academics' | 'fees'>('attendance');
   const [sectionId, setSectionId] = useState('');
   const [studentId, setStudentId] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
 
   const sectionLabel = useMemo(() => {
     const map = new Map<string, string>();
@@ -32,7 +43,9 @@ export default function Reports() {
 
   // Attendance summary per section
   const attendanceBySection = new Map<string, { present: number; total: number }>();
-  for (const a of data.attendance) {
+  const rangeError = from && to && to < from ? 'The end date is before the start date.' : null;
+  const inRange = (label: string) => { const iso = labelToIso(label); if (!iso) return !from && !to; return (!from || iso >= from) && (!to || iso <= to); };
+  for (const a of data.attendance.filter((r) => !rangeError && inRange(r.attendance_date))) {
     const cur = attendanceBySection.get(a.section_id) ?? { present: 0, total: 0 };
     cur.total += 1;
     if (a.status === 'PRESENT' || a.status === 'LATE') cur.present += 1;
@@ -67,7 +80,14 @@ export default function Reports() {
       </div>
 
       {tab === 'attendance' && (
-        <Card title="Attendance by section" hint="All recorded attendance for this session, grouped by section.">
+        <Card title="Attendance by section" hint="Recorded attendance for this session, grouped by section. Choose dates to limit the range."
+          actions={<button className="btn small" disabled={attendanceBySection.size === 0} onClick={() => downloadCsv('attendance-by-section.csv', ['Section', 'Records', 'Present or late', 'Rate %'], [...attendanceBySection.entries()].sort().map(([sid, v]) => [sectionLabel.get(sid) ?? sid, v.total, v.present, v.total ? Math.round((v.present / v.total) * 100) : 0]))}>Export CSV</button>}>
+          <div className="toolbar">
+            <Field inline label="From"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+            <Field inline label="To"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+            {(from || to) && <button className="btn small" onClick={() => { setFrom(''); setTo(''); }}>Clear dates</button>}
+          </div>
+          <ErrorBox message={rangeError} />
           {attendanceBySection.size === 0 ? <Empty>No attendance recorded yet.</Empty> : (
             <table className="data">
               <thead><tr><th>Section</th><th>Records</th><th>Present / late</th><th>Rate</th></tr></thead>
@@ -110,6 +130,7 @@ export default function Reports() {
                 </select>
               </Field>
             </div>
+            {studentId && byTerm.size > 0 && <div style={{ marginBottom: 8 }}><button className="btn small" onClick={() => downloadCsv('report-card.csv', ['Term', 'Subject', 'Marks', 'Out of', 'Status'], studentMarks.map((m) => [m.term, m.subject, m.obtained, m.maximum, m.published ? 'Published' : 'Draft']))}>Export CSV</button></div>}
             {!studentId ? <Empty>Choose a student to view their recorded marks.</Empty> : (
               byTerm.size === 0 ? <Empty>No marks recorded for this student yet.</Empty> : (
                 [...byTerm.entries()].map(([term, rows]) => (
@@ -137,7 +158,8 @@ export default function Reports() {
       )}
 
       {tab === 'fees' && (
-        <Card title="Collection by class" hint="Billed vs collected across all fee records this session.">
+        <Card title="Collection by class" hint="Billed vs collected across all fee records this session."
+          actions={<button className="btn small" disabled={feesByClass.size === 0} onClick={() => downloadCsv('fee-collection-by-class.csv', ['Class', 'Billed (INR)', 'Collected (INR)', 'Outstanding (INR)', 'Collected %'], [...feesByClass.entries()].sort().map(([cls, v]) => [cls, (v.billed / 100).toFixed(2), (v.collected / 100).toFixed(2), (Math.max(0, v.billed - v.collected) / 100).toFixed(2), v.billed ? Math.round((v.collected / v.billed) * 100) : 0]))}>Export CSV</button>}>
           {feesByClass.size === 0 ? <Empty>No fee records yet.</Empty> : (
             <table className="data">
               <thead><tr><th>Class</th><th>Billed</th><th>Collected</th><th>Outstanding</th><th>Collected %</th></tr></thead>

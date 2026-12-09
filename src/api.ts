@@ -822,3 +822,40 @@ export async function getSignedDocumentUrl(objectPath: string, seconds = 60): Pr
   if (error) throw error;
   return data.signedUrl;
 }
+
+// ---- documents page: general uploads, downloads and removal ----
+// Files are private. A download is a short-lived signed link; storage RLS
+// re-checks access when it is used. Files attached to an admission application
+// are protected from deletion here (the application keeps them as evidence).
+
+export async function listAttachedFileIds(ctx: Ctx): Promise<Set<string>> {
+  const { data, error } = await scoped('admission_documents', ctx);
+  if (error) throw error;
+  return new Set(((data ?? []) as AdmissionDocument[]).map((d) => d.file_id));
+}
+
+export async function uploadDocument(ctx: Ctx, ownerId: string, file: File): Promise<void> {
+  const problem = validateDocumentFile(file, 'OTHER');
+  if (problem) throw new Error(problem);
+  const fileId = crypto.randomUUID();
+  const objectPath = `${ctx.schoolId}/${ctx.sessionId}/${ownerId}/${fileId}`;
+  const { error: metaError } = await supabase.from('file_metadata').insert({
+    id: fileId, school_id: ctx.schoolId, session_id: ctx.sessionId, owner_id: ownerId,
+    object_path: objectPath, name: file.name.slice(0, 200), mime_type: file.type, size_bytes: file.size,
+  });
+  if (metaError) throw metaError;
+  const { error: uploadError } = await supabase.storage.from(DOCUMENT_BUCKET).upload(objectPath, file, { contentType: file.type, upsert: false });
+  if (uploadError) {
+    await supabase.from('file_metadata').delete().eq('id', fileId);
+    throw uploadError;
+  }
+}
+
+export async function deleteDocument(ctx: Ctx, file: FileMeta): Promise<void> {
+  const attached = await listAttachedFileIds(ctx);
+  if (attached.has(file.id)) throw new Error('This file is attached to an admission application and cannot be deleted here.');
+  const { error: objectError } = await supabase.storage.from(DOCUMENT_BUCKET).remove([file.object_path]);
+  if (objectError) throw objectError;
+  const { error } = await supabase.from('file_metadata').delete().eq('id', file.id);
+  if (error) throw error;
+}
