@@ -335,6 +335,132 @@ const server = http.createServer(async (req, res) => {
     }
     return send(200, { published, skipped, unmapped, session: target, approval_id: approval.id });
   }
+  // ---- admissions (mirrors 202612010021_admissions.sql closely enough for screens) ----
+  if (u.pathname.startsWith('/storage/v1/object/') && req.method === 'POST') {
+    if (u.pathname.startsWith('/storage/v1/object/sign/')) return send(200, { signedURL: u.pathname.replace('/storage/v1', '') + '?token=mock' });
+    return send(200, { Key: u.pathname.replace('/storage/v1/object/', '') });
+  }
+  const adm = u.pathname.match(/^\/rest\/v1\/rpc\/(create_admission_application|update_admission_application|submit_admission_application|review_admission_application|allocate_admission_section|finalize_admission|delete_admission_draft|attach_admission_document|detach_admission_document|find_admission_duplicates)$/);
+  if (adm && req.method === 'POST') {
+    const b = (await readBody(req)) ?? {};
+    const S = 'revenex_demo', SES = 'demo_2026';
+    const apps = (fx.admission_applications ??= []);
+    const events = (fx.admission_status_events ??= []);
+    const docs = (fx.admission_documents ??= []);
+    const now = () => new Date().toISOString();
+    const bad = (m, code = '23514') => send(400, { message: m, code });
+    const event = (a, from, to, remark) => events.push({ id: events.length + 1, school_id: S, session_id: SES, application_id: a.id, from_status: from, to_status: to, actor_id: 'p1', remark: remark ?? '', created_at: now() });
+    const find = () => apps.find((a) => a.id === (b.p_id ?? b.p_application));
+    const checkApplicant = (p) => {
+      const n = String(p?.applicant?.name ?? '').trim();
+      if (p && 'applicant' in p && n.length < 3) return 'Applicant name must be at least 3 characters';
+      const d = p?.applicant?.dob;
+      if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) return 'Date of birth must be YYYY-MM-DD';
+      return null;
+    };
+    const name = adm[1];
+    if (name === 'create_admission_application') {
+      const p = b.p_payload;
+      if (!p?.applicant) return bad('Applicant details are required');
+      const m = checkApplicant(p); if (m) return bad(m);
+      const a = { id: crypto.randomUUID(), school_id: S, session_id: SES, status: 'DRAFT', requested_class_id: p.requested_class_id ?? null,
+        allocated_section_id: null, student_id: null, applicant: p.applicant, guardians: p.guardians ?? [], previous_school: p.previous_school ?? {},
+        domicile: p.domicile ?? {}, remarks: p.remarks ?? '', verification_remark: '', admission_number: null, version: 1, created_by: 'p1',
+        reviewed_by: null, created_at: now(), updated_at: now(), submitted_at: null, reviewed_at: null };
+      apps.push(a); event(a, null, 'DRAFT', 'Application created');
+      return send(200, a);
+    }
+    if (name === 'find_admission_duplicates') {
+      const nm = String(b.p_name ?? '').trim().toLowerCase();
+      if (nm.length < 3) return send(200, []);
+      const out = [];
+      for (const a of apps) if (a.status !== 'REJECTED' && String(a.applicant?.name).trim().toLowerCase() === nm && b.p_dob && a.applicant?.dob === b.p_dob) out.push({ kind: 'application', id: a.id, name: a.applicant.name, status: a.status });
+      for (const s of fx.students || []) if (String(s.payload?.name).trim().toLowerCase() === nm && b.p_dob && s.payload?.dob === b.p_dob) out.push({ kind: 'student', id: s.id, name: s.payload.name, status: s.payload.status ?? 'ACTIVE' });
+      return send(200, out);
+    }
+    const a = find();
+    if (!a) return send(404, { message: 'Application not found', code: 'P0002' });
+    if (name === 'attach_admission_document') {
+      if (['REJECTED', 'ENROLLED'].includes(a.status)) return bad('Documents cannot be changed on a closed application');
+      const d = { id: crypto.randomUUID(), school_id: S, session_id: SES, application_id: a.id, file_id: b.p_file, category: b.p_category, created_at: now() };
+      docs.push(d); return send(200, d);
+    }
+    if (name === 'detach_admission_document') return send(404, { message: 'Document not found', code: 'P0002' });
+    if (b.p_expected_version !== undefined && b.p_expected_version !== a.version) return send(409, { message: 'This application was changed by someone else. Reload and try again.', code: '40001' });
+    const touch = () => { a.version += 1; a.updated_at = now(); };
+    if (name === 'update_admission_application') {
+      if (!['DRAFT', 'SUBMITTED'].includes(a.status)) return bad('Only draft or submitted applications can be edited');
+      const m = checkApplicant(b.p_payload); if (m) return bad(m);
+      for (const k of ['applicant', 'guardians', 'previous_school', 'domicile', 'remarks', 'requested_class_id']) if (k in b.p_payload) a[k] = b.p_payload[k];
+      touch(); if (a.status !== 'DRAFT') event(a, a.status, a.status, 'Application edited');
+      return send(200, a);
+    }
+    if (name === 'submit_admission_application') {
+      if (a.status !== 'DRAFT') return bad('Only a draft can be submitted');
+      const missing = [];
+      if (!a.applicant?.dob) missing.push('date of birth');
+      if (!a.requested_class_id) missing.push('requested class');
+      if (!(a.guardians || []).some((g) => g.name && g.phone)) missing.push('a guardian with a phone number');
+      if (missing.length) return bad('Cannot submit. Missing: ' + missing.join(', '));
+      a.status = 'SUBMITTED'; a.submitted_at = now(); touch(); event(a, 'DRAFT', 'SUBMITTED', 'Application submitted');
+      return send(200, a);
+    }
+    if (name === 'delete_admission_draft') {
+      if (a.status !== 'DRAFT') return bad('Only a draft can be deleted');
+      apps.splice(apps.indexOf(a), 1); return send(200, null);
+    }
+    const alloc = (sectionId) => {
+      const sec = (fx.sections || []).find((s) => s.id === sectionId);
+      if (!sec) return { error: 'Section is not in this school and session' };
+      if (a.requested_class_id && sec.class_id !== a.requested_class_id) return { error: 'Section belongs to a different class than the one requested' };
+      a.allocated_section_id = sec.id;
+      return { value: { section_id: sec.id, occupancy: (fx.students || []).filter((s) => s.section_id === sec.id).length, capacity: 0, capacityMode: 'WARN', overCapacity: false } };
+    };
+    if (name === 'review_admission_application') {
+      const to = b.p_status; const from = a.status;
+      const ok = (from === 'SUBMITTED' && ['UNDER_REVIEW', 'APPROVED', 'REJECTED', 'WAITLISTED'].includes(to))
+        || (from === 'UNDER_REVIEW' && ['APPROVED', 'REJECTED', 'WAITLISTED'].includes(to))
+        || (from === 'WAITLISTED' && ['UNDER_REVIEW', 'APPROVED', 'REJECTED'].includes(to))
+        || (from === 'APPROVED' && ['UNDER_REVIEW', 'REJECTED'].includes(to));
+      if (!ok) return bad(`An application that is ${from} cannot move to ${to}`);
+      if (to === 'REJECTED' && String(b.p_remark ?? '').trim().length < 3) return bad('A reason is required to reject an application');
+      a.status = to; a.verification_remark = String(b.p_remark ?? '').trim(); a.reviewed_by = 'p1'; a.reviewed_at = now();
+      if (to !== 'APPROVED') a.allocated_section_id = null;
+      let allocation = null;
+      if (to === 'APPROVED' && b.p_section_id) { const r = alloc(b.p_section_id); if (r.error) { a.status = from; return bad(r.error); } allocation = r.value; }
+      touch(); event(a, from, to, a.verification_remark);
+      return send(200, { ...a, allocation });
+    }
+    if (name === 'allocate_admission_section') {
+      if (a.status !== 'APPROVED') return bad('Only an approved application can be given a section');
+      const r = alloc(b.p_section_id); if (r.error) return bad(r.error);
+      touch(); event(a, 'APPROVED', 'APPROVED', 'Section allocated: ' + b.p_section_id);
+      return send(200, { ...a, allocation: r.value });
+    }
+    if (name === 'finalize_admission') {
+      if (a.status !== 'APPROVED') return bad('Only an approved application can be enrolled');
+      if (!a.allocated_section_id) return bad('Allocate a section before enrolling');
+      const sec = (fx.sections || []).find((s) => s.id === a.allocated_section_id);
+      const cls = (fx.classes || []).find((c) => c.id === sec?.class_id);
+      const used = new Set((fx.students || []).map((s) => String(s.payload?.admissionNumber).toLowerCase()));
+      let n = (fx.admission_counters ??= [{ last_no: 0 }])[0].last_no, num;
+      do { n += 1; num = 'ADM-' + String(n).padStart(5, '0'); } while (used.has(num.toLowerCase()));
+      fx.admission_counters[0].last_no = n;
+      const sid = 'stu_' + a.id.replace(/-/g, '');
+      const g = a.guardians?.[0] ?? {};
+      const roll = Math.max(0, ...(fx.students || []).filter((s) => s.section_id === sec.id).map((s) => Number(s.payload?.rollNumber) || 0)) + 1;
+      (fx.students ??= []).push({ id: sid, school_id: S, session_id: SES, section_id: sec.id, profile_id: null, payload: {
+        id: sid, name: a.applicant.name, admissionNumber: num, rollNumber: roll, dob: a.applicant.dob ?? '', gender: a.applicant.gender || 'Unspecified',
+        bloodGroup: a.applicant.bloodGroup || 'Unknown', parentName: g.name ?? '', parentPhone: g.phone ?? '', parentEmail: g.email ?? '',
+        address: a.applicant.address ?? '', admissionDate: istTodayIso(), classGrade: cls?.grade ?? '', division: sec.division,
+        schoolId: S, sessionId: SES, status: 'ACTIVE', attendancePercent: 0 } });
+      if ((b.p_fee_amount ?? 0) > 0) (fx.fee_records ??= []).push({ id: 'enrollment_' + sid, school_id: S, session_id: SES, section_id: sec.id, student_id: sid,
+        payload: { studentId: sid, studentName: a.applicant.name, classGrade: cls?.grade ?? '', division: sec.division, tuitionFee: b.p_fee_amount, examFee: 0, transportFee: 0,
+          labLibraryFee: 0, discountScholarship: 0, totalFee: b.p_fee_amount, paidAmount: 0, status: 'PENDING', dueDate: istTodayIso(), transactions: [] } });
+      a.status = 'ENROLLED'; a.student_id = sid; a.admission_number = num; touch(); event(a, 'APPROVED', 'ENROLLED', 'Enrolled as ' + num);
+      return send(200, a);
+    }
+  }
   if (u.pathname.startsWith('/rest/v1/rpc/')) return send(200, null);
   send(404, { message: 'not mocked: ' + u.pathname });
 });

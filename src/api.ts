@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import type { Expense, PtaMember, PtaMeeting, SchoolProfile,
+  AdmissionAllocation, AdmissionApplication, AdmissionDocCategory, AdmissionDocument, AdmissionDuplicate, AdmissionEvent, AdmissionPayload,
   AdminAccountResult, Assignment, AttendanceRow, AttendanceStatus, AuditLog, CreateAccountInput, ErpNotification, Exam,
   FeeReceipt, FeeRecord, FileMeta, InventoryAsset, Klass, LeaveRequest, LibraryBook, MarkRow, Notice,
   NoticeAudience, NoticeCategory, ParentStudentLink, Profile, RazorpayOrder, School, SchoolEvent, Section, SectionTeacher,
@@ -653,4 +654,142 @@ export async function savePtaMeeting(meeting: PtaMeeting) {
 export async function removePtaMeeting(ctx: Ctx, id: string) {
   const { error } = await supabase.from('pta_meetings').delete().eq('id', id).eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId);
   if (error) throw error;
+}
+
+// ---- admissions workflow (supabase/migrations/202612010021_admissions.sql) ----
+// Clients may only read these tables; every change goes through an RPC. A stale
+// `version` raises SQLSTATE 40001 ("changed by someone else").
+
+export const DOCUMENT_BUCKET = 'erp-documents';
+export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
+export const DOCUMENT_TYPES: Record<string, string> = {
+  'application/pdf': 'PDF',
+  'image/jpeg': 'JPEG',
+  'image/png': 'PNG',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'DOCX',
+};
+
+export async function listAdmissions(ctx: Ctx): Promise<AdmissionApplication[]> {
+  const { data, error } = await scoped('admission_applications', ctx).order('created_at', { ascending: false }).limit(1000);
+  if (error) throw error;
+  return (data ?? []) as AdmissionApplication[];
+}
+
+export async function listAdmissionDocuments(ctx: Ctx, applicationId: string): Promise<(AdmissionDocument & { file?: FileMeta })[]> {
+  const { data, error } = await scoped('admission_documents', ctx).eq('application_id', applicationId).order('created_at');
+  if (error) throw error;
+  const docs = (data ?? []) as AdmissionDocument[];
+  if (docs.length === 0) return [];
+  const { data: files, error: fileError } = await scoped('file_metadata', ctx).in('id', docs.map((d) => d.file_id));
+  if (fileError) throw fileError;
+  const byId = new Map(((files ?? []) as FileMeta[]).map((f) => [f.id, f]));
+  return docs.map((d) => ({ ...d, file: byId.get(d.file_id) }));
+}
+
+export async function listAdmissionHistory(ctx: Ctx, applicationId: string): Promise<AdmissionEvent[]> {
+  const { data, error } = await scoped('admission_status_events', ctx).eq('application_id', applicationId).order('id');
+  if (error) throw error;
+  return (data ?? []) as AdmissionEvent[];
+}
+
+export async function findAdmissionDuplicates(name: string, dob: string, phone: string): Promise<AdmissionDuplicate[]> {
+  const { data, error } = await supabase.rpc('find_admission_duplicates', { p_name: name, p_dob: dob, p_phone: phone });
+  if (error) throw error;
+  return (data ?? []) as AdmissionDuplicate[];
+}
+
+export async function createAdmission(payload: AdmissionPayload): Promise<AdmissionApplication> {
+  const { data, error } = await supabase.rpc('create_admission_application', { p_payload: payload });
+  if (error) throw error;
+  return data as AdmissionApplication;
+}
+
+export async function updateAdmission(id: string, payload: AdmissionPayload, expectedVersion: number): Promise<AdmissionApplication> {
+  const { data, error } = await supabase.rpc('update_admission_application', { p_id: id, p_payload: payload, p_expected_version: expectedVersion });
+  if (error) throw error;
+  return data as AdmissionApplication;
+}
+
+export async function submitAdmission(id: string, expectedVersion: number): Promise<AdmissionApplication> {
+  const { data, error } = await supabase.rpc('submit_admission_application', { p_id: id, p_expected_version: expectedVersion });
+  if (error) throw error;
+  return data as AdmissionApplication;
+}
+
+export async function reviewAdmission(
+  id: string, status: 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'WAITLISTED', remark: string,
+  sectionId: string | null, expectedVersion: number,
+): Promise<AdmissionApplication & { allocation?: AdmissionAllocation | null }> {
+  const { data, error } = await supabase.rpc('review_admission_application', {
+    p_id: id, p_status: status, p_remark: remark, p_section_id: sectionId, p_expected_version: expectedVersion,
+  });
+  if (error) throw error;
+  return data as AdmissionApplication & { allocation?: AdmissionAllocation | null };
+}
+
+export async function allocateSection(id: string, sectionId: string, expectedVersion: number): Promise<AdmissionApplication & { allocation?: AdmissionAllocation }> {
+  const { data, error } = await supabase.rpc('allocate_admission_section', { p_id: id, p_section_id: sectionId, p_expected_version: expectedVersion });
+  if (error) throw error;
+  return data as AdmissionApplication & { allocation?: AdmissionAllocation };
+}
+
+export async function finalizeAdmission(id: string, feeAmountPaise: number, parentIds: string[], expectedVersion: number): Promise<AdmissionApplication> {
+  const { data, error } = await supabase.rpc('finalize_admission', {
+    p_id: id, p_fee_amount: feeAmountPaise, p_parent_ids: parentIds, p_expected_version: expectedVersion,
+  });
+  if (error) throw error;
+  return data as AdmissionApplication;
+}
+
+export async function deleteDraftAdmission(id: string, expectedVersion: number): Promise<void> {
+  const { error } = await supabase.rpc('delete_admission_draft', { p_id: id, p_expected_version: expectedVersion });
+  if (error) throw error;
+}
+
+export function validateDocumentFile(file: File, category: AdmissionDocCategory): string | null {
+  if (!DOCUMENT_TYPES[file.type]) return 'Use a PDF, JPEG, PNG or DOCX file.';
+  if (file.size <= 0) return 'The file is empty.';
+  if (file.size > DOCUMENT_MAX_BYTES) return 'The file is larger than 10 MB.';
+  if (category === 'PHOTO' && !file.type.startsWith('image/')) return 'A photo must be a JPEG or PNG image.';
+  return null;
+}
+
+// Stage metadata, upload the object to the private bucket, then link it to the
+// application. A failure after staging removes what this call created.
+export async function uploadAdmissionDocument(
+  ctx: Ctx, ownerId: string, applicationId: string, file: File, category: AdmissionDocCategory,
+): Promise<AdmissionDocument> {
+  const problem = validateDocumentFile(file, category);
+  if (problem) throw new Error(problem);
+  const fileId = crypto.randomUUID();
+  const objectPath = `${ctx.schoolId}/${ctx.sessionId}/${ownerId}/${fileId}`;
+  const { error: metaError } = await supabase.from('file_metadata').insert({
+    id: fileId, school_id: ctx.schoolId, session_id: ctx.sessionId, owner_id: ownerId,
+    object_path: objectPath, name: file.name.slice(0, 200), mime_type: file.type, size_bytes: file.size,
+  });
+  if (metaError) throw metaError;
+  const { error: uploadError } = await supabase.storage.from(DOCUMENT_BUCKET).upload(objectPath, file, { contentType: file.type, upsert: false });
+  if (uploadError) {
+    await supabase.from('file_metadata').delete().eq('id', fileId);
+    throw uploadError;
+  }
+  const { data, error } = await supabase.rpc('attach_admission_document', { p_application: applicationId, p_file: fileId, p_category: category });
+  if (error) {
+    await supabase.storage.from(DOCUMENT_BUCKET).remove([objectPath]);
+    await supabase.from('file_metadata').delete().eq('id', fileId);
+    throw error;
+  }
+  return data as AdmissionDocument;
+}
+
+export async function removeAdmissionDocument(documentId: string): Promise<void> {
+  const { error } = await supabase.rpc('detach_admission_document', { p_document: documentId });
+  if (error) throw error;
+}
+
+// Short-lived link; the object stays private. Access is re-checked by storage RLS.
+export async function getSignedDocumentUrl(objectPath: string, seconds = 60): Promise<string> {
+  const { data, error } = await supabase.storage.from(DOCUMENT_BUCKET).createSignedUrl(objectPath, seconds);
+  if (error) throw error;
+  return data.signedUrl;
 }

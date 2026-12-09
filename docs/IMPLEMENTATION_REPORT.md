@@ -59,6 +59,41 @@ Files: `supabase/migrations/202612010020_storage_and_indexes.sql`, `validation/s
 - Anything against a hosted Supabase project (no credentials, none created).
 - Android app cross-verification (read-only inspection planned in Phase 8).
 
-## Next
+## Phase 4: Admissions workflow (done, locally verified)
 
-Phase 4: admissions workflow.
+Files: `supabase/migrations/202612010021_admissions.sql`, `validation/admissions_rpc.test.mjs`, `src/types.ts`, `src/api.ts`, `src/components/AdmissionApplications.tsx`, `src/pages/Admissions.tsx`, `mock/supabase.mjs`.
+
+- **Schema:** `admission_applications`, `admission_documents`, `admission_status_events`, `admission_counters`. RLS lets only active PRINCIPAL/ADMIN of the same school and session read; clients cannot write. Row changes are audited through `capture_change_full`.
+- **RPCs:** create, update (version-checked), submit, review, allocate section, finalize, delete draft, attach/detach document, duplicate search. A stale version raises `40001`.
+- **Finalize** runs in one transaction: locks the application and the per-session counter row, generates the admission number (skipping numbers already used by manual enrollments), calls the existing `enroll_student`, links parent accounts, closes the application. A failure leaves no student, fee record or consumed number.
+- **Policy** (`school_profile.payload.policy`): photoRequired, domicileMode, capacityMode (WARN default, ENFORCE blocks), sectionCapacity, admissionPrefix. Defaults follow the decisions given.
+- **Stricter than the plan:** teachers cannot read applications (they hold minors' personal data); only PRINCIPAL/ADMIN can.
+- **UI:** Admissions page now has Applications and Students tabs. Applications: search, status filter, pagination, create/edit form, duplicate warning, detail view with documents (upload, signed-URL view, remove), history, review, allocate, enroll, delete draft, confirmation dialogs.
+- **Test result:** `node validation/admissions_rpc.test.mjs`: 89 PASS lines, 0 FAIL. It caught one real bug while being written (`text[] || 'literal'` was parsed as an array literal in the submit check); fixed.
+- **Mock:** admissions RPCs and storage endpoints added; walked create, submit, approve, stale version, finalize, double finalize over HTTP.
+- **Limits:** the PGlite test uses one connection, so parallel finalize is serialized by design (row lock) but not exercised concurrently. Document upload/view through real Supabase Storage is not tested (no hosted project). Uploads from the browser are not tested in a browser either.
+- **Risk found:** the Android base only treats a file as "linked" when it has a `file_grants` row, and `file_grants.resource_table` is limited to assignments, study_materials and marks. Admission documents therefore count as unlinked in the base's eyes. The uploader could delete the storage object (the metadata row is protected by the foreign key). If the Android side runs a sweeper for old unlinked files, it would remove admission documents. To be checked in Phase 8; fixing it needs an Android-side or coordinated change.
+
+## Full regression after Phase 4 (this session)
+
+| Command | Result |
+| --- | --- |
+| `node validation/reconcile_test.mjs` | pass |
+| `node validation/attendance_rpc.test.mjs` | pass |
+| `node validation/fee_publication.test.mjs` | pass |
+| `node validation/test_seed.mjs` | pass |
+| `node validation/storage_notifications.test.mjs` | pass |
+| `node validation/admissions_rpc.test.mjs` | pass |
+| `node --test supabase/functions/admin-accounts/core.test.mjs` | 22 pass, 0 fail |
+| `npm run lint` | 0 errors, 17 warnings |
+| `npm run build` | success |
+
+Environment note: on this machine Node sometimes dies with `Fatal process out of memory: Zone` while compiling the PGlite WebAssembly (low free RAM). It happens before any test runs; re-running succeeds. It is not a test failure.
+
+## Git
+
+Nothing has been pushed. All work is in local commits on `wip/reconciliation`; `origin` is configured but untouched.
+
+## Not started (Phases 5-10)
+
+Phase 5 module completion, Phase 6 workflows and rollover, Phase 7 demo reset scripts and multi-school negative suite, Phase 8 Android compatibility document, Phase 9 Vitest/Playwright/CI, Phase 10 staging. Also still open from earlier phases: `must_change_password`, Google OAuth and TOTP MFA (need Supabase project settings), `full_test.sql` run on PostgreSQL.

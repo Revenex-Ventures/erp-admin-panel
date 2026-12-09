@@ -216,3 +216,36 @@ export interface ExpensePayload {
   amountPaise: number; note?: string; recordedBy?: string; recordedAt?: string;
 }
 export interface Expense { id: string; school_id: string; session_id: string; payload: ExpensePayload; }
+
+// ---- admissions workflow (supabase/migrations/202612010021_admissions.sql) ----
+export type AdmissionStatus = 'DRAFT' | 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'WAITLISTED' | 'ENROLLED';
+export type AdmissionDocCategory = 'PHOTO' | 'BIRTH_CERTIFICATE' | 'TRANSFER_CERTIFICATE' | 'PREVIOUS_MARKSHEET' | 'ADDRESS_PROOF' | 'ID_PROOF' | 'OTHER';
+export interface AdmissionApplicant { name: string; dob?: string; gender?: string; bloodGroup?: string; address?: string; }
+export interface AdmissionGuardian { relation: 'Father' | 'Mother' | 'Guardian'; name: string; phone: string; email?: string; occupation?: string; }
+export interface AdmissionPayload {
+  applicant?: AdmissionApplicant;
+  guardians?: AdmissionGuardian[];
+  previous_school?: { name?: string; lastClass?: string; board?: string; tcNumber?: string; year?: string };
+  domicile?: { state?: string; district?: string; proofType?: string };
+  requested_class_id?: string | null;
+  remarks?: string;
+}
+export interface AdmissionApplication {
+  id: string; school_id: string; session_id: string; status: AdmissionStatus;
+  requested_class_id: string | null; allocated_section_id: string | null; student_id: string | null;
+  applicant: AdmissionApplicant; guardians: AdmissionGuardian[];
+  previous_school: NonNullable<AdmissionPayload['previous_school']>;
+  domicile: NonNullable<AdmissionPayload['domicile']>;
+  remarks: string; verification_remark: string; admission_number: string | null; version: number;
+  created_by: string; reviewed_by: string | null; created_at: string; updated_at: string;
+  submitted_at: string | null; reviewed_at: string | null;
+}
+export interface AdmissionDocument {
+  id: string; application_id: string; file_id: string; category: AdmissionDocCategory; created_at: string;
+}
+export interface AdmissionEvent {
+  id: number; application_id: string; from_status: AdmissionStatus | null; to_status: AdmissionStatus;
+  actor_id: string; remark: string; created_at: string;
+}
+export interface AdmissionAllocation { section_id: string; occupancy: number; capacity: number; capacityMode: string; overCapacity: boolean; }
+export interface AdmissionDuplicate { kind: 'application' | 'student'; id: string; name: string; status: string; }

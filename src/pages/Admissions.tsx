@@ -10,7 +10,33 @@ const EMPTY_FORM = {
   admissionDate: '', feeAmountRupees: '',
 };
 
+import AdmissionApplications from '../components/AdmissionApplications';
+
 export default function Admissions() {
+  const { profile } = useAuth();
+  const ctx = { schoolId: profile!.school_id, sessionId: profile!.session_id };
+  const [tab, setTab] = useState<'applications' | 'students'>('applications');
+  const [rosterKey, setRosterKey] = useState(0);
+  const refs = useAsync(async () => {
+    const [classes, sections] = await Promise.all([api.listClasses(ctx), api.listSections(ctx)]);
+    return { classes, sections };
+  }, [ctx.schoolId, ctx.sessionId]);
+  if (refs.loading) return <Spinner />;
+  if (refs.error || !refs.data) return <ErrorBox message={refs.error ?? 'Failed to load'} />;
+  return (
+    <div>
+      <div className="tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'applications'} className={tab === 'applications' ? 'active' : ''} onClick={() => setTab('applications')}>Applications</button>
+        <button role="tab" aria-selected={tab === 'students'} className={tab === 'students' ? 'active' : ''} onClick={() => setTab('students')}>Students</button>
+      </div>
+      {tab === 'applications'
+        ? <AdmissionApplications ctx={ctx} userId={profile!.id} classes={refs.data.classes} sections={refs.data.sections} onEnrolled={() => setRosterKey((k) => k + 1)} />
+        : <StudentRoster key={rosterKey} />}
+    </div>
+  );
+}
+
+function StudentRoster() {
   const { profile } = useAuth();
   const ctx = { schoolId: profile!.school_id, sessionId: profile!.session_id };
   const { data, error, loading, reload } = useAsync(async () => {
