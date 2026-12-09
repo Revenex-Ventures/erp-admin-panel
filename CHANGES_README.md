@@ -10,9 +10,14 @@ Full per-task detail and test output: `docs/IMPLEMENTATION_REPORT.md`.
 | --- | --- |
 | 1 Baseline and preserving earlier work | Done |
 | 2 Architecture docs | Done |
-| 3 Security and data fixes (T3.1 to T3.4) | Done |
+| 3 Security and data fixes | Done |
 | 4 Admissions workflow | Done |
-| 5 to 10 Module completion, rollover, demo tooling, Android review, CI/E2E tests, staging | **Not started** |
+| 5 Module completion | **Partly done** (parent links, accounts, notifications, structure, attendance, documents, reports, settings policy, accessibility). Faculty create/archive, Calendar/Library/Inventory/Expense gaps and pagination on other pages remain |
+| 6 Workflows and academic-year rollover | Not started (rollover needs the school's rules) |
+| 7 Multi-school tests and demo reset | Done |
+| 8 Android compatibility | Done as a read-only review; no device run |
+| 9 Automated tests and CI | Partly done (24 component tests, test runner, CI file). No Playwright or load tests |
+| 10 Hosted staging and production readiness | Not started: needs a Supabase staging project from you |
 
 The panel is not production ready. Nothing has run against a hosted Supabase project.
 
@@ -65,23 +70,28 @@ Files: `supabase/migrations/202612010021_admissions.sql`, `src/components/Admiss
 - `validation/full_test.sql` was edited for the new publish gate. **It was not run** (no PostgreSQL on this machine).
 - New docs: `BASELINE_RESULTS`, `MIGRATION_OWNERSHIP`, `ARCHITECTURE_DECISIONS`, `SCREEN_BACKEND_MATRIX`, `POLICY_DECISIONS`, `IMPLEMENTATION_REPORT`.
 
+### Phase 5 to 9 additions (see docs/IMPLEMENTATION_REPORT.md for detail)
+- **Migrations:** `202612010022_parent_links` (link/unlink RPCs), `202612010023_school_policy` (validated policy editor RPC). `202612010021` now also refuses a document that has not passed `inspect-document`.
+- **Screens:** Parent Links (link, unlink, unlinked students), Accounts (reactivate, student/teacher fields, filters), Notifications (mark read), Structure (confirmations, duplicate guards, edit), Attendance (prefill bug fixed, inert tabs removed), Documents (upload, open, delete), Reports (date range, CSV), Settings (admissions policy), Next Year Fees (approval flow).
+- **Shared UI:** `Field` labels and `Modal` dialogs are accessible (label association, dialog role, Escape, focus handling).
+- **Tests:** multi-school negative suite (46 tables, 30 checks), demo-reset safety (29 checks), parent links, school policy, 24 component tests, `npm run test:db` runner, CI workflow file (not yet run).
+- **Demo reset:** `supabase/demo_reset.sql` and `scripts/demo-reset.mjs`; the database refuses to run it if any school is not a demo school.
+- **Docs:** `docs/ANDROID_COMPATIBILITY.md`.
+
 ## How to run the checks
 
 ```bash
 npm run lint
 npm run build
-node validation/reconcile_test.mjs
-node validation/attendance_rpc.test.mjs
-node validation/fee_publication.test.mjs
-node validation/test_seed.mjs
-node validation/storage_notifications.test.mjs
-node validation/admissions_rpc.test.mjs
-node --test supabase/functions/admin-accounts/core.test.mjs
+npm test                # 24 component tests
+npm run test:db         # all 11 database and Edge Function suites (needs the Android checkout, read only)
 ```
 
-The database tests need the Android repo at `D:/VS Code/Revenex Android` (read only), or set `REVENEX_ANDROID_DIR`. Last run: all pass; lint 0 errors and 17 warnings; build succeeds.
+Individual suites: `node --liftoff-only validation/<name>.mjs` and `node --test supabase/functions/admin-accounts/core.test.mjs`.
 
-If Node stops with `Fatal process out of memory: Zone` before a test starts, run it again. It is a low-RAM problem on this PC, not a test failure.
+The database tests need the Android repo at `D:/VS Code/Revenex Android` (read only), or set `REVENEX_ANDROID_DIR`. Last run: all pass (11 database suites, 24 component tests); lint 0 errors and 18 warnings; build succeeds.
+
+If Node stops with `Fatal process out of memory: Zone` before a test starts, use `node --liftoff-only`. It is a low-RAM problem on this PC, not a test failure.
 
 To try the screens without a backend: `npm run mock`, then `npm run dev` (see the main README).
 
@@ -90,7 +100,7 @@ To try the screens without a backend: `npm run mock`, then `npm run dev` (see th
 - Parallel enrollments are protected by a row lock but were not run concurrently in tests.
 - Admission documents are not "linked" in the Android base's sense, so an Android-side cleanup of old unlinked files could delete them. This needs checking in Phase 8 and may need a coordinated Android change.
 - Not done: Google sign-in, TOTP MFA, forced password change at first login (these need Supabase project settings and a later migration).
-- Parent link creation, Accounts reactivation, Faculty create/archive, Structure edit, report export and the remaining items are Phase 5 and later.
+- Faculty create/archive, Calendar/Library/Inventory/Expense edit and delete gaps, pagination on the other list pages, class and section rename, and the rest of Phases 6 and 10 are still open.
 - The mock server keeps one school and does not enforce tenancy.
 
 ## Reviewing the changes
@@ -100,4 +110,4 @@ git log --oneline main..HEAD
 git diff --stat main..HEAD
 ```
 
-Nothing is pushed. Decide after review whether to push, change, or continue with Phase 5.
+Nothing is pushed. Decide after review whether to push, change, or continue with the remaining Phase 5 items and Phase 6.

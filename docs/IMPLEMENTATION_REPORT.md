@@ -94,6 +94,58 @@ Environment note: on this machine Node sometimes dies with `Fatal process out of
 
 Nothing has been pushed. All work is in local commits on `wip/reconciliation`; `origin` is configured but untouched.
 
-## Not started (Phases 5-10)
+## Phase 5: Module completion (partly done)
 
-Phase 5 module completion, Phase 6 workflows and rollover, Phase 7 demo reset scripts and multi-school negative suite, Phase 8 Android compatibility document, Phase 9 Vitest/Playwright/CI, Phase 10 staging. Also still open from earlier phases: `must_change_password`, Google OAuth and TOTP MFA (need Supabase project settings), `full_test.sql` run on PostgreSQL.
+| Item | Result |
+| --- | --- |
+| Parent links | Migration `202612010022`: `link_parent_student` and `unlink_parent_student` (role, deactivation, school, limits of 6 parents per student and 12 students per parent, audit). Page rewritten: link, unlink with confirmation, search, pagination, list of students with no parent. `validation/parent_links.test.mjs` passes. |
+| Accounts | Reactivate button; create form now sends the student (parent and student logins) and teacher details plus sections; search and role filter; success messages. Edge Function already supported these fields. |
+| Notifications | Mark one and mark all read (own rows only), category filter, pagination. The base RLS shows a user only their own notifications, so the old "recipient" column was removed. |
+| Structure | Delete confirmations, duplicate guards for class, section, subject and timetable slot, subject rename, timetable slot edit, end-after-start check. |
+| Attendance | Date and section switching now shows the saved roll call (the earlier bug set a "dirty" flag on every filter change). Read errors are shown. The five inert sub-tabs and the inert settings link were removed; real links to Leave, Calendar and Settings remain. |
+| Documents | Upload (PDF, JPEG, PNG, DOCX, 10 MB), open through a 60-second signed URL, delete own unattached files, search, type filter, pagination. Uploads call the Android-owned `inspect-document` function like the app does. |
+| Reports | Attendance date range and CSV export (attendance, fee collection, report card). CSV cells that start with a formula character are neutralised. |
+| Settings | Admissions policy editor backed by `save_school_policy` (migration `202612010023`, validated, audited, keeps other profile fields). `saveSchoolProfile` now merges instead of overwriting the whole payload, which would have erased the policy. `validation/school_policy.test.mjs` passes. |
+| Accessibility | `Field` ties its label to its input, select or textarea. `Modal` has dialog semantics, an accessible name, Escape to close, focus moved in and returned, Tab kept inside. Covered by component tests. |
+
+**Not done in Phase 5:** Faculty create and archive, Calendar delete, Library and Inventory delete or archive, Expense edit, Transport editing, pagination on the remaining list pages (Fees, Expense, Library, Inventory, Faculty, Receipts, Activity), success feedback on Dashboard leave actions, Timetable/Structure duplication, class and section rename (student and fee records store the grade and division as text, so a rename needs a product decision on how to update them), machine and RFID attendance.
+
+## Phase 7: Multi-school tests and demo reset (done)
+
+- `validation/multitenant_negative.test.mjs` (30 checks, passes): discovers all 46 tables with a `school_id` column and checks that no role of either school (admin, teacher, parent, both directions) reads a row of the other school; direct inserts, updates and deletes across schools fail; sensitive RPCs aimed at the other school fail (`record_offline_payment`, `decide_leave`, `enroll_student`, `save_roll_call`, admission review/update/delete, parent linking both ways, fee approval, fee copy); stored files are not visible across schools; positive controls prove the denials are real. 30 of the 276 table reads were refused outright rather than returning zero rows.
+- `write_notice` takes no school id and always writes into the caller's own school; that is checked too.
+- `supabase/demo_reset.sql` deletes only the demo schools and their logins, and **refuses inside the database** if any school id does not start with `school_demo_`. `scripts/demo-reset.mjs` adds guards: `APP_ENV=demo`, host allow list, optional production deny list, `--confirm <host>`, dry run by default; it needs `psql`. `validation/demo_reset.test.mjs` (29 checks, passes) covers every guard and a real reset and reseed in PGlite.
+
+## Phase 8: Android compatibility (done as a read-only review)
+
+See `docs/ANDROID_COMPATIBILITY.md`. The Android repository was not modified. Main findings: the document upload sequence matches (metadata, private upload, `inspect-document`); the panel now follows it and `attach_admission_document` refuses a file that has not passed inspection. Admission documents are not "linked" in the base's sense, which lets the uploader delete the stored object; the fix belongs in an Android-repo migration and has not been made. No device or hosted run was possible.
+
+## Phase 9: Automated tests and CI (partly done)
+
+- Vitest, Testing Library, jsdom added as dev dependencies. 5 files, 24 tests, all pass: CSV export, Field and Modal accessibility, Parent Links, Next Year Fees approve/publish gating, Admission Applications (filter, submit, server error, class-limited sections, reject needs a reason, enroll confirmation and fee in paise, closed applications have no actions).
+- `validation/run-all.mjs` (`npm run test:db`) runs the 11 database and Edge Function suites with `--liftoff-only` and exits 0, 1 (failure) or 2 (blocked because the Android checkout is missing).
+- `.github/workflows/ci.yml`: a frontend job (lint, build, component tests, Edge Function tests) and a database job that needs `ANDROID_REPO_TOKEN` and `ANDROID_REPO`; without them it reports a warning that the suites did not run. The workflow has **not been run** (nothing is pushed).
+- **Not done:** Playwright end-to-end tests, load and performance tests, tests against hosted staging.
+
+## Full regression, end of this session
+
+| Command | Result |
+| --- | --- |
+| `node validation/run-all.mjs` | 11 passed, 0 failed, 0 blocked (reconcile, attendance, fee publication, seed, storage, admissions, parent links, school policy, multi-school negative, demo reset, admin-accounts function) |
+| `npx vitest run` | 5 files, 24 tests passed |
+| `npm run lint` | 0 errors, 18 warnings |
+| `npm run build` | success |
+
+If Node dies with `Fatal process out of memory: Zone` before a test starts, run it with `node --liftoff-only` (the runner does).
+
+## Git
+
+Nothing has been pushed. All work is in local commits on `wip/reconciliation`.
+
+## Still open
+
+- Google sign-in, TOTP MFA, forced password change, login rate limits: need Supabase project settings and a profile-flag migration.
+- Academic-year rollover: needs the school's promotion rules.
+- Playwright end-to-end tests, load tests, backup and restore drill, monitoring: need a hosted staging project.
+- `validation/full_test.sql`: edited, never run (no PostgreSQL here).
+- Hosted staging: **needs from you** the Supabase project URL, publishable key, and a database connection string for a *staging* project (never production), plus access to deploy the `admin-accounts` function. Without them nothing here has run against real Supabase.
