@@ -27,8 +27,15 @@ function makeDeps(overrides = {}) {
       if (path.startsWith('profiles?id=eq.')) return []; // unknown or foreign-school user
       if (path.startsWith('profiles?')) return [ME, OTHER];
       if (path.startsWith('audit_logs?')) return []; // no recent actions: under the rate limit
-      if (path.startsWith('sections?')) return path.includes('school_id=eq.schoolA') ? [{ id: 'sec_10_a', class_id: 'class_10', division: 'A' }] : [];
+      if (path.startsWith('sections?')) return path.includes('school_id=eq.schoolA') && path.includes('id=eq.sec_10_a') ? [{ id: 'sec_10_a', class_id: 'class_10', division: 'A' }] : [];
       if (path.startsWith('classes?')) return [{ id: 'class_10', grade: '10' }];
+      if (path.startsWith('students?') && method === 'GET') {
+        if (!path.includes('school_id=eq.schoolA')) return [];
+        if (path.includes('stu_taken')) return [{ id: 'stu_taken', profile_id: 'someone' }];
+        if (path.includes('stu_foreign')) return [];
+        if (path.includes('id=in.')) return [{ id: 'stu_1' }];
+        return [{ id: 'stu_1', profile_id: null }];
+      }
       return method === 'GET' ? [] : {};
     },
     ...overrides,
@@ -221,4 +228,97 @@ test('set_active allows deactivating an admin when another stays active', async 
   });
   const res = await handleAdminRequest(req({ action: 'set_active', user_id: OTHER.id, active: false }), deps);
   assert.equal(res.status, 200);
+});
+
+test('deactivated caller with a live token is refused', async () => {
+  const { deps, calls } = makeDeps({
+    db: async (path, method = 'GET') => {
+      if (path.startsWith(`profiles?id=eq.${ME.id}`)) return [{ ...ME, deactivated_at: '2026-01-01T00:00:00Z' }];
+      return method === 'GET' ? [] : {};
+    },
+  });
+  for (const body of [{ action: 'list' }, { action: 'create', role: 'TEACHER', name: 'New Teacher', email: 'n@a.test' }, { action: 'reset_password', user_id: OTHER.id }, { action: 'set_active', user_id: OTHER.id, active: false }]) {
+    const res = await handleAdminRequest(req(body), deps);
+    assert.equal(res.status, 403, body.action);
+  }
+  assert.equal(calls.filter((c) => c.kind === 'admin').length, 0, 'no auth-admin call made');
+});
+
+test('create rejects foreign or unknown students and sections without creating anything', async () => {
+  const { deps, calls } = makeDeps();
+  const cases = [
+    { action: 'create', role: 'PARENT', name: 'New Parent', email: 'p1@a.test', student_ids: ['stu_foreign'] },
+    { action: 'create', role: 'PARENT', name: 'New Parent', email: 'p2@a.test', student_ids: ['stu_1', 'stu_foreign'] },
+    { action: 'create', role: 'STUDENT', name: 'New Student', email: 's1@a.test', student_id: 'stu_foreign' },
+    { action: 'create', role: 'TEACHER', name: 'New Teacher', email: 't1@a.test', section_ids: ['sec_unknown'] },
+  ];
+  for (const body of cases) {
+    const res = await handleAdminRequest(req(body), deps);
+    assert.equal(res.status, 400, JSON.stringify(body));
+  }
+  assert.equal(calls.filter((c) => c.kind === 'admin' && c.method === 'POST').length, 0, 'no auth user created');
+  assert.equal(calls.filter((c) => c.kind === 'db' && c.method === 'POST').length, 0, 'no rows written');
+});
+
+test('create rejects linking a student who already has a login', async () => {
+  const { deps, calls } = makeDeps();
+  const res = await handleAdminRequest(req({ action: 'create', role: 'STUDENT', name: 'New Student', email: 's@a.test', student_id: 'stu_taken' }), deps);
+  assert.equal(res.status, 409);
+  assert.equal(calls.filter((c) => c.kind === 'admin').length, 0);
+});
+
+test('create rejects link fields that do not fit the role', async () => {
+  const { deps } = makeDeps();
+  const bad = [
+    { action: 'create', role: 'TEACHER', name: 'New Teacher', email: 'a@a.test', student_ids: ['stu_1'] },
+    { action: 'create', role: 'PARENT', name: 'New Parent', email: 'b@a.test', section_ids: ['sec_10_a'] },
+    { action: 'create', role: 'PARENT', name: 'New Parent', email: 'c@a.test', student_ids: Array.from({ length: 13 }, (_, i) => `s${i}`) },
+  ];
+  for (const b of bad) assert.equal((await handleAdminRequest(req(b), deps)).status, 400, JSON.stringify(b));
+});
+
+test('failure while linking undoes teacher, section and profile rows and the auth user', async () => {
+  const calls = [];
+  const { deps } = makeDeps({
+    admin: async (path, method = 'GET', body) => {
+      calls.push({ kind: 'admin', path, method, body });
+      if (path === '/users' && method === 'POST') return { id: '33333333-3333-3333-3333-333333333333' };
+      return {};
+    },
+    db: async (path, method = 'GET', body) => {
+      calls.push({ kind: 'db', path, method, body });
+      if (path.startsWith(`profiles?id=eq.${ME.id}`)) return [ME];
+      if (path.startsWith('audit_logs?') && method === 'GET') return [];
+      if (path.startsWith('sections?')) return [{ id: 'sec_10_a', class_id: 'class_10', division: 'A' }];
+      if (path.startsWith('classes?')) return [{ id: 'class_10', grade: '10' }];
+      if (path === 'audit_logs' && method === 'POST') throw new Error('audit down');
+      return method === 'GET' ? [] : {};
+    },
+  });
+  const res = await handleAdminRequest(req({
+    action: 'create', role: 'TEACHER', name: 'New Teacher', email: 'new@a.test', teacher: { department: 'Sci' }, section_ids: ['sec_10_a'],
+  }), deps);
+  assert.equal(res.status, 500);
+  const deletes = calls.filter((c) => c.kind === 'db' && c.method === 'DELETE').map((c) => c.path.split('?')[0]);
+  assert.deepEqual(deletes, ['section_teachers', 'teachers', 'profiles']);
+  assert.ok(calls.find((c) => c.kind === 'admin' && c.method === 'DELETE'), 'auth user removed');
+});
+
+test('duplicate student ids collapse to one parent link', async () => {
+  const { deps, calls } = makeDeps();
+  const res = await handleAdminRequest(req({ action: 'create', role: 'PARENT', name: 'New Parent', email: 'pp@a.test', student_ids: ['stu_1', 'stu_1'] }), deps);
+  assert.equal(res.status, 200);
+  assert.equal(calls.filter((c) => c.path === 'parent_student_links' && c.method === 'POST').length, 1);
+});
+
+test('reactivation lifts the ban and clears deactivated_at', async () => {
+  const { deps, calls } = makeDeps();
+  const res = await handleAdminRequest(req({ action: 'set_active', user_id: OTHER.id, active: true }), deps);
+  assert.equal(res.status, 200);
+  const put = calls.filter((c) => c.kind === 'admin' && c.method === 'PUT').at(-1);
+  assert.equal(put.body.ban_duration, '0s');
+  const patch = calls.find((c) => c.kind === 'db' && c.method === 'PATCH');
+  assert.equal(patch.body.deactivated_at, null);
+  const audit = calls.find((c) => c.kind === 'db' && c.path === 'audit_logs' && c.method === 'POST');
+  assert.equal(audit.body.action, 'reactivate_account');
 });
