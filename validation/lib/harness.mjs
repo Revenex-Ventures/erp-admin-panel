@@ -4,6 +4,7 @@
 //
 // REVENEX_ANDROID_DIR overrides the default Android checkout path.
 import { readFile, readdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -29,11 +30,28 @@ function decode(buffer) {
 
 export async function bootstrap({ adminUpTo } = {}) {
   const pgliteEntry = join(androidDir, 'supabase/tests/node_modules/@electric-sql/pglite/dist/index.js');
+  if (!existsSync(pgliteEntry) || !existsSync(join(androidDir, 'supabase/migrations'))) {
+    console.error(`BLOCKED: Android repo (migrations and PGlite) not found at ${androidDir}.`);
+    console.error('Set REVENEX_ANDROID_DIR to a checkout with supabase/migrations and supabase/tests/node_modules. This suite did NOT run.');
+    process.exit(2);
+  }
   const { PGlite } = await import(pathToFileURL(pgliteEntry).href);
-  const db = new PGlite();
+  const { pgcrypto } = await import(pathToFileURL(join(androidDir, 'supabase/tests/node_modules/@electric-sql/pglite/dist/contrib/pgcrypto.js')).href);
+  const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(`
     create role anon; create role authenticated; create role service_role;
-    create schema auth; create table auth.users(id uuid primary key default gen_random_uuid(), email text);
+    create schema extensions; create extension pgcrypto with schema extensions;
+    create schema auth;
+    create table auth.users(
+      id uuid primary key default gen_random_uuid(), instance_id uuid, aud text, role text, email text,
+      encrypted_password text, email_confirmed_at timestamptz, raw_app_meta_data jsonb, raw_user_meta_data jsonb,
+      created_at timestamptz, updated_at timestamptz,
+      confirmation_token text, recovery_token text, email_change_token_new text, email_change text);
+    create table auth.identities(
+      id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade,
+      provider_id text not null, identity_data jsonb not null, provider text not null,
+      last_sign_in_at timestamptz, created_at timestamptz, updated_at timestamptz,
+      unique(provider_id, provider));
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth to authenticated, anon; grant execute on function auth.uid() to authenticated, anon;
     create schema storage; create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
