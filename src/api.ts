@@ -251,6 +251,12 @@ export async function deleteSubject(ctx: Ctx, id: string) {
   if (error) throw error;
 }
 
+export async function renameSubject(ctx: Ctx, id: string, name: string) {
+  const { error } = await supabase.from('subjects').update({ name }).eq('id', id)
+    .eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId);
+  if (error) throw error;
+}
+
 export async function saveTimetableSlot(ctx: Ctx, slot: Timetable) {
   const row = { id: slot.id, school_id: ctx.schoolId, session_id: ctx.sessionId, section_id: slot.section_id, payload: slot.payload };
   const { error } = await supabase.from('timetables').upsert(row);
@@ -547,6 +553,17 @@ export async function listStudyMaterials(ctx: Ctx): Promise<StudyMaterial[]> {
   const { data, error } = await scoped('study_materials', ctx).order('id').limit(500);
   if (error) throw error;
   return (data ?? []) as StudyMaterial[];
+}
+
+export async function markNotificationRead(id: string, recipientId: string): Promise<void> {
+  const { error } = await supabase.from('notifications').update({ is_read: true }).eq('id', id).eq('recipient_id', recipientId);
+  if (error) throw error;
+}
+
+// Only the signed-in recipient's own rows can change (RLS plus column grant on is_read).
+export async function markAllNotificationsRead(recipientId: string): Promise<void> {
+  const { error } = await supabase.from('notifications').update({ is_read: true }).eq('recipient_id', recipientId).eq('is_read', false);
+  if (error) throw error;
 }
 
 export async function listNotifications(ctx: Ctx): Promise<ErpNotification[]> {

@@ -26,6 +26,9 @@ export default function Structure() {
   const [addSubject, setAddSubject] = useState(false);
   const [subjectForm, setSubjectForm] = useState({ name: '' });
   const [addSlot, setAddSlot] = useState(false);
+  const [editingSlotId, setEditingSlotId] = useState<string | null>(null);
+  const [editSubject, setEditSubject] = useState<{ id: string; name: string } | null>(null);
+  const [confirm, setConfirm] = useState<{ title: string; body: string; action: () => Promise<void> } | null>(null);
   const [slotForm, setSlotForm] = useState({ sectionId: '', dayOfWeek: 'Monday', periodNumber: '1', startTime: '', endTime: '', subject: '', teacherName: '', roomNumber: '' });
 
   const sectionLabel = useMemo(() => {
@@ -48,6 +51,8 @@ export default function Structure() {
     finally { setBusy(false); }
   }
 
+  const ask = (title: string, body: string, action: () => Promise<void>) => setConfirm({ title, body, action });
+  const fail = (message: string) => { setActionError(message); };
   const slug = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
 
   return (
@@ -79,12 +84,12 @@ export default function Structure() {
                         {secs.length === 0 ? <span className="muted">No sections</span> : secs.map((s) => (
                           <span key={s.id} style={{ marginRight: 10 }}>
                             {c.grade}-{s.division}{' '}
-                            <button className="btn small danger" onClick={() => run(() => api.deleteSection(ctx, s.id), () => {})}>×</button>
+                            <button className="btn small danger" aria-label={`Remove section ${c.grade}-${s.division}`} onClick={() => ask(`Remove section ${c.grade}-${s.division}?`, 'Students, attendance and fees tied to this section may stop resolving to a section. Move or archive them first. This cannot be undone.', () => api.deleteSection(ctx, s.id))}>×</button>
                           </span>
                         ))}
                       </td>
                       <td className="right">
-                        <button className="btn small danger" onClick={() => run(() => api.deleteClass(ctx, c.id), () => {})} disabled={secs.length > 0}>Remove</button>
+                        <button className="btn small danger" onClick={() => ask(`Remove class ${c.grade}?`, 'The class has no sections. This cannot be undone.', () => api.deleteClass(ctx, c.id))} disabled={secs.length > 0} title={secs.length > 0 ? 'Remove its sections first' : undefined}>Remove</button>
                       </td>
                     </tr>
                   );
@@ -104,7 +109,7 @@ export default function Structure() {
                 {data.subjects.map((s) => (
                   <tr key={s.id}>
                     <td>{s.name}</td>
-                    <td className="right"><button className="btn small danger" onClick={() => run(() => api.deleteSubject(ctx, s.id), () => {})}>Remove</button></td>
+                    <td className="right"><button className="btn small" onClick={() => setEditSubject({ id: s.id, name: s.name })}>Rename</button>{' '}<button className="btn small danger" onClick={() => ask(`Remove subject ${s.name}?`, 'Timetable slots and marks that mention this subject keep the name as text. This cannot be undone.', () => api.deleteSubject(ctx, s.id))}>Remove</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -114,7 +119,7 @@ export default function Structure() {
       )}
 
       {tab === 'timetable' && (
-        <Card title="Timetable slots" actions={<button className="btn small" onClick={() => { setSlotForm({ ...slotForm, sectionId: data.sections[0]?.id ?? '' }); setAddSlot(true); }} disabled={data.sections.length === 0}>Add slot</button>}>
+        <Card title="Timetable slots" actions={<button className="btn small" onClick={() => { setEditingSlotId(null); setSlotForm({ ...slotForm, sectionId: data.sections[0]?.id ?? '' }); setAddSlot(true); setActionError(null); }} disabled={data.sections.length === 0}>Add slot</button>}>
           {data.timetables.length === 0 ? <Empty>No timetable slots yet.</Empty> : (
             <table className="data">
               <thead><tr><th>Section</th><th>Day</th><th>Period</th><th>Time</th><th>Subject</th><th>Teacher</th><th /></tr></thead>
@@ -130,7 +135,7 @@ export default function Structure() {
                       <td>{t.payload.startTime}–{t.payload.endTime}</td>
                       <td>{t.payload.subject}</td>
                       <td>{t.payload.teacherName}</td>
-                      <td className="right"><button className="btn small danger" onClick={() => run(() => api.deleteTimetableSlot(ctx, t.id), () => {})}>Remove</button></td>
+                      <td className="right"><button className="btn small" onClick={() => { setSlotForm({ sectionId: t.section_id, dayOfWeek: t.payload.dayOfWeek ?? 'Monday', periodNumber: String(t.payload.periodNumber ?? 1), startTime: t.payload.startTime ?? '', endTime: t.payload.endTime ?? '', subject: t.payload.subject ?? '', teacherName: t.payload.teacherName ?? '', roomNumber: t.payload.roomNumber ?? '' }); setEditingSlotId(t.id); setAddSlot(true); setActionError(null); }}>Edit</button>{' '}<button className="btn small danger" onClick={() => ask('Remove this timetable slot?', 'The period becomes free for this section. This cannot be undone.', () => api.deleteTimetableSlot(ctx, t.id))}>Remove</button></td>
                     </tr>
                   ))}
               </tbody>
@@ -141,7 +146,8 @@ export default function Structure() {
 
       {addClass && (
         <Modal title="Add a class" onClose={() => setAddClass(false)}>
-          <form onSubmit={(e) => { e.preventDefault(); run(() => api.saveClass(ctx, `class_${slug(classForm.grade)}`, classForm.grade.trim()), () => setAddClass(false)); }}>
+          <ErrorBox message={actionError} />
+          <form onSubmit={(e) => { e.preventDefault(); const g = classForm.grade.trim(); if (data.classes.some((c) => c.grade.toLowerCase() === g.toLowerCase() || c.id === `class_${slug(g)}`)) { fail(`Class ${g} already exists.`); return; } run(() => api.saveClass(ctx, `class_${slug(g)}`, g), () => setAddClass(false)); }}>
             <Field label="Grade (e.g. 10)"><input value={classForm.grade} onChange={(e) => setClassForm({ grade: e.target.value })} required /></Field>
             <div className="actions">
               <button type="button" className="btn" onClick={() => setAddClass(false)}>Cancel</button>
@@ -153,7 +159,8 @@ export default function Structure() {
 
       {addSection && (
         <Modal title="Add a section" onClose={() => setAddSection(false)}>
-          <form onSubmit={(e) => { e.preventDefault(); run(() => api.saveSection(ctx, `sec_${slug(sectionForm.classId)}_${slug(sectionForm.division)}`, sectionForm.classId, sectionForm.division.trim().toUpperCase()), () => setAddSection(false)); }}>
+          <ErrorBox message={actionError} />
+          <form onSubmit={(e) => { e.preventDefault(); const div = sectionForm.division.trim().toUpperCase(); const sid = `sec_${slug(sectionForm.classId)}_${slug(div)}`; if (data.sections.some((x) => x.id === sid || (x.class_id === sectionForm.classId && x.division.toUpperCase() === div))) { fail(`That class already has a section ${div}.`); return; } run(() => api.saveSection(ctx, sid, sectionForm.classId, div), () => setAddSection(false)); }}>
             <Field label="Class">
               <select value={sectionForm.classId} onChange={(e) => setSectionForm({ ...sectionForm, classId: e.target.value })}>
                 {data.classes.map((c) => <option key={c.id} value={c.id}>Class {c.grade}</option>)}
@@ -170,7 +177,8 @@ export default function Structure() {
 
       {addSubject && (
         <Modal title="Add a subject" onClose={() => setAddSubject(false)}>
-          <form onSubmit={(e) => { e.preventDefault(); run(() => api.saveSubject(ctx, `sub_${slug(subjectForm.name)}`, subjectForm.name.trim()), () => setAddSubject(false)); }}>
+          <ErrorBox message={actionError} />
+          <form onSubmit={(e) => { e.preventDefault(); const nm = subjectForm.name.trim(); if (data.subjects.some((x) => x.name.toLowerCase() === nm.toLowerCase() || x.id === `sub_${slug(nm)}`)) { fail(`Subject ${nm} already exists.`); return; } run(() => api.saveSubject(ctx, `sub_${slug(nm)}`, nm), () => setAddSubject(false)); }}>
             <Field label="Subject name"><input value={subjectForm.name} onChange={(e) => setSubjectForm({ name: e.target.value })} required /></Field>
             <div className="actions">
               <button type="button" className="btn" onClick={() => setAddSubject(false)}>Cancel</button>
@@ -181,12 +189,15 @@ export default function Structure() {
       )}
 
       {addSlot && (
-        <Modal title="Add a timetable slot" onClose={() => setAddSlot(false)}>
+        <Modal title={editingSlotId ? 'Edit timetable slot' : 'Add a timetable slot'} onClose={() => { setAddSlot(false); setEditingSlotId(null); }}>
+          <ErrorBox message={actionError} />
           <form onSubmit={(e) => {
             e.preventDefault();
+            if (slotForm.endTime <= slotForm.startTime) { fail('End time must be after the start time.'); return; }
             const label = sectionLabel.get(slotForm.sectionId) ?? '';
             const [grade, division] = label.split('-');
-            const id = `tt_${slug(slotForm.sectionId)}_${slotForm.dayOfWeek.slice(0, 3).toLowerCase()}_${slotForm.periodNumber}`;
+            const id = `tt_${slug(slotForm.sectionId)}_${slotForm.dayOfWeek.slice(0, 3).toLowerCase()}_${parseInt(slotForm.periodNumber, 10) || 1}`;
+            if (data.timetables.some((t) => t.id === id) && editingSlotId !== id) { fail('That section already has a slot for this day and period. Edit or remove it first.'); return; }
             run(() => api.saveTimetableSlot(ctx, {
               id, school_id: ctx.schoolId, session_id: ctx.sessionId, section_id: slotForm.sectionId,
               payload: {
@@ -195,10 +206,10 @@ export default function Structure() {
                 teacherName: slotForm.teacherName, roomNumber: slotForm.roomNumber,
                 classGrade: grade ?? '', division: division ?? '', schoolId: ctx.schoolId, sessionId: ctx.sessionId,
               },
-            }), () => setAddSlot(false));
+            }), () => { setAddSlot(false); setEditingSlotId(null); });
           }}>
             <Field label="Section">
-              <select value={slotForm.sectionId} onChange={(e) => setSlotForm({ ...slotForm, sectionId: e.target.value })}>
+              <select value={slotForm.sectionId} disabled={!!editingSlotId} onChange={(e) => setSlotForm({ ...slotForm, sectionId: e.target.value })}>
                 {data.sections.map((s) => <option key={s.id} value={s.id}>{sectionLabel.get(s.id) ?? s.id}</option>)}
               </select>
             </Field>
@@ -217,9 +228,33 @@ export default function Structure() {
             <Field label="Room (optional)"><input value={slotForm.roomNumber} onChange={(e) => setSlotForm({ ...slotForm, roomNumber: e.target.value })} /></Field>
             <div className="actions">
               <button type="button" className="btn" onClick={() => setAddSlot(false)}>Cancel</button>
-              <button type="submit" className="btn primary" disabled={busy}>Add slot</button>
+              <button type="submit" className="btn primary" disabled={busy}>{editingSlotId ? 'Save slot' : 'Add slot'}</button>
             </div>
           </form>
+        </Modal>
+      )}
+
+      {editSubject && (
+        <Modal title="Rename subject" onClose={() => setEditSubject(null)}>
+          <ErrorBox message={actionError} />
+          <form onSubmit={(e) => { e.preventDefault(); const nm = editSubject.name.trim(); if (data.subjects.some((x) => x.id !== editSubject.id && x.name.toLowerCase() === nm.toLowerCase())) { fail(`Subject ${nm} already exists.`); return; } run(() => api.renameSubject(ctx, editSubject.id, nm), () => setEditSubject(null)); }}>
+            <Field label="Subject name"><input value={editSubject.name} onChange={(e) => setEditSubject({ ...editSubject, name: e.target.value })} required /></Field>
+            <div className="actions">
+              <button type="button" className="btn" onClick={() => setEditSubject(null)}>Cancel</button>
+              <button type="submit" className="btn primary" disabled={busy}>Save</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {confirm && (
+        <Modal title={confirm.title} onClose={() => setConfirm(null)}>
+          <ErrorBox message={actionError} />
+          <p>{confirm.body}</p>
+          <div className="actions">
+            <button className="btn" onClick={() => setConfirm(null)}>Cancel</button>
+            <button className="btn danger" disabled={busy} onClick={() => { const a = confirm.action; run(a, () => setConfirm(null)); }}>{busy ? 'Removing…' : 'Remove'}</button>
+          </div>
         </Modal>
       )}
     </div>
