@@ -19,6 +19,9 @@ const suites = [
   ['school policy', ['validation/school_policy.test.mjs']],
   ['multi-school negative', ['validation/multitenant_negative.test.mjs']],
   ['demo reset safety', ['validation/demo_reset.test.mjs']],
+  ['records, faculty, rename, document protection', ['validation/records_faculty.test.mjs']],
+  ['concurrency (real PostgreSQL, separate connections)', ['validation/concurrency.test.mjs']],
+  ['full RLS suite (real PostgreSQL)', ['validation/run_full_test.mjs']],
   ['admin-accounts function', ['--test', 'supabase/functions/admin-accounts/core.test.mjs']],
 ];
 

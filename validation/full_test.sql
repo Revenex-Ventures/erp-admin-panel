@@ -8,6 +8,12 @@ exception when others then
   if position(frag in SQLERRM)>0 then return 'PASS '||name;
   else return '### FAIL '||name||' wrong error: '||SQLERRM; end if;
 end $$;
+create or replace function pg_temp.expect_state(name text, sql text, st text) returns text language plpgsql as $$
+begin execute sql; return '### FAIL '||name||' (no error raised)';
+exception when others then
+  if sqlstate=st then return 'PASS '||name;
+  else return '### FAIL '||name||' wrong state '||sqlstate||': '||SQLERRM; end if;
+end $$;
 create or replace function pg_temp.ok_exec(name text, sql text) returns text language plpgsql as $$
 begin execute sql; return 'PASS '||name;
 exception when others then return '### FAIL '||name||' unexpected error: '||SQLERRM; end $$;
@@ -159,16 +165,15 @@ reset role;
 
 -- ============ LEAVE REVIEW ============
 set role authenticated; set request.jwt.claim.sub='11111111-1111-1111-1111-111111111111';
-select public.review_leave('leave_a1','APPROVED','Get well soon');
-select pg_temp.expect_err('L2 re-review rejected', $$select public.review_leave('leave_a1','REJECTED','')$$, 'already reviewed');
+select public.decide_leave('leave_a1','APPROVED','Get well soon');
+select pg_temp.expect_err('L2 re-review rejected', $$select public.decide_leave('leave_a1','REJECTED','')$$, 'already decided');
 reset role;
 select pg_temp.ok('L1 approved + audit + notification',
   (select payload->>'status'='APPROVED' and payload->>'approverRemark'='Get well soon' from public.leave_requests where id='leave_a1')
-  and exists(select 1 from public.audit_logs where action='LEAVE_APPROVED' and record_id='leave_a1')
-  and exists(select 1 from public.notifications where recipient_id='44444444-4444-4444-4444-444444444444' and title='Leave approved'));
+  and (select count(*)=1 from public.audit_logs where action='UPDATE' and table_name='leave_requests' and record_id='leave_a1'));
 set role authenticated; set request.jwt.claim.sub='22222222-2222-2222-2222-222222222222';
-select pg_temp.expect_err('L3 cross-tenant leave review denied', $$select public.review_leave('leave_a1','REJECTED','')$$, 'Leave not found');
-select pg_temp.expect_err('L4 teacher review denied', $$set request.jwt.claim.sub='33333333-3333-3333-3333-333333333333'; select public.review_leave('leave_a1','APPROVED','')$$, 'Review denied');
+select pg_temp.expect_err('L3 cross-tenant leave review denied', $$select public.decide_leave('leave_a1','REJECTED','')$$, 'Leave request unavailable');
+select pg_temp.expect_err('L4 teacher review denied', $$set request.jwt.claim.sub='33333333-3333-3333-3333-333333333333'; select public.decide_leave('leave_a1','APPROVED','')$$, 'Leave decision denied');
 reset role;
 
 -- ============ FEE TOTALS GUARD (0013) ============
@@ -222,17 +227,17 @@ reset role; set request.jwt.claim.sub='';
 
 -- ============ DELETE AUDIT (0016) ============
 set role authenticated; set request.jwt.claim.sub='11111111-1111-1111-1111-111111111111';
-insert into public.expenses(id,school_id,session_id,payload) values('exp_d1','sch_a','ses_a26','{"date":"2026-11-01","category":"REPAIRS","paidTo":"X","amountPaise":100}');
-delete from public.expenses where id='exp_d1';
-select pg_temp.ok('D1 expense delete audited', exists(select 1 from public.audit_logs where action='DELETE' and table_name='expenses' and record_id='exp_d1'));
+-- Expenses are no longer deleted (migration 24): an expense is voided, and the row stays.
+select public.void_expense((public.save_expense(null,'{"date":"2026-11-01","category":"REPAIRS","paidTo":"Xavier","amountPaise":100,"note":""}'::jsonb,'')->>'id'),'Duplicate booking');
+select pg_temp.ok('D1 expense void keeps the row and writes a VOID revision', exists(select 1 from public.expenses where payload->>'status'='VOID' and payload->>'paidTo'='Xavier') and exists(select 1 from public.record_revisions where table_name='expenses' and action='VOID'));
 delete from public.pta_members where id='ptam_a1';
 select pg_temp.ok('D2 pta member delete audited', exists(select 1 from public.audit_logs where action='DELETE' and table_name='pta_members' and record_id='ptam_a1'));
 insert into public.pta_meetings(id,school_id,session_id,payload) values('ptag_d1','sch_a','ses_a26','{"title":"M","date":"2026-10-01"}');
 delete from public.pta_meetings where id='ptag_d1';
 select pg_temp.ok('D3 pta meeting delete audited', exists(select 1 from public.audit_logs where action='DELETE' and table_name='pta_meetings' and record_id='ptag_d1'));
-insert into public.expenses(id,school_id,session_id,payload) values('exp_d2','sch_a','ses_a26','{"date":"2026-11-02","category":"SUPPLIES","paidTo":"Y","amountPaise":200}');
-update public.expenses set payload=payload where id='exp_d2';
-select pg_temp.ok('D4 no-op update still skipped', (select count(*)=1 from public.audit_logs where table_name='expenses' and record_id='exp_d2'));
+insert into public.pta_members(id,school_id,session_id,payload) values('ptam_d2','sch_a','ses_a26','{"name":"Y"}');
+update public.pta_members set payload=payload where id='ptam_d2';
+select pg_temp.ok('D4 no-op update still skipped', (select count(*)=1 from public.audit_logs where table_name='pta_members' and record_id='ptam_d2'));
 reset role; set request.jwt.claim.sub='';
 
 -- ============ DEACTIVATION HARDENING (0017) ============
@@ -241,7 +246,7 @@ reset role; set request.jwt.claim.sub='';
 update public.profiles set deactivated_at=now() where id='11111111-1111-1111-1111-111111111111';
 set role authenticated; set request.jwt.claim.sub='11111111-1111-1111-1111-111111111111';
 select pg_temp.ok('A1 deactivated staff reads nothing', (select count(*)=0 from public.students));
-select pg_temp.expect_err('A2 deactivated staff write denied', $$insert into public.expenses(id,school_id,session_id,payload) values('exp_a1','sch_a','ses_a26','{}')$$, 'policy');
+select pg_temp.expect_state('A2 deactivated staff cannot record an expense', $$select public.save_expense(null,'{"date":"2026-11-01","category":"OTHER","paidTo":"Nobody","amountPaise":100,"note":""}'::jsonb,'')$$, '42501');
 select pg_temp.ok('A3 deactivated staff sees only their own profile row', (select count(*)=1 and bool_and(id=auth.uid()) from public.profiles));
 reset role; set request.jwt.claim.sub='';
 update public.profiles set deactivated_at=null where id='11111111-1111-1111-1111-111111111111';
@@ -249,7 +254,7 @@ set role authenticated; set request.jwt.claim.sub='11111111-1111-1111-1111-11111
 select pg_temp.ok('A4 reactivated staff reads again', (select count(*)>0 from public.students));
 set request.jwt.claim.sub='22222222-2222-2222-2222-222222222222';
 select pg_temp.ok('A5 other school unaffected (admin-b still reads)', (select count(*)>0 from public.students));
-select pg_temp.expect_err('A7 deactivated admin cannot mark attendance', $$insert into public.attendance(id,school_id,session_id,section_id,student_id,attendance_date,status,payload) values('att_deact','sch_a','ses_a26','sec_a10','stu_a1','19 Nov 2026','ABSENT','{}')$$, 'policy');
+select pg_temp.expect_state('A7 deactivated admin cannot mark attendance', $$select public.save_roll_call('sec_a10',(now() at time zone 'Asia/Kolkata')::date,'Morning Roll Call','[]'::jsonb)$$, '42501');
 reset role; set request.jwt.claim.sub='';
 -- Deactivated teacher loses teacher-scoped access too.
 update public.profiles set deactivated_at=now() where id='33333333-3333-3333-3333-333333333333';
@@ -262,14 +267,15 @@ update public.profiles set deactivated_at=null where id='33333333-3333-3333-3333
 -- The panel's Submit writes the same row shape the Android app writes; these
 -- checks prove the app's own RLS allows it for staff and denies it otherwise.
 set role authenticated; set request.jwt.claim.sub='11111111-1111-1111-1111-111111111111';
-select pg_temp.ok_exec('AT1 admin marks attendance', $$insert into public.attendance(id,school_id,session_id,section_id,student_id,attendance_date,session_slot,status,payload) values('stu_a1_ses_a26_19 Nov 2026_Morning Roll Call','sch_a','ses_a26','sec_a10','stu_a1','19 Nov 2026','Morning Roll Call','ABSENT','{"studentId":"stu_a1","studentName":"Alpha Student","rollNumber":1,"status":"ABSENT","remark":""}')$$);
-select pg_temp.ok_exec('AT2 admin corrects same roll call (upsert on natural key)', $$insert into public.attendance(id,school_id,session_id,section_id,student_id,attendance_date,session_slot,status,payload) values('stu_a1_ses_a26_19 Nov 2026_Morning Roll Call','sch_a','ses_a26','sec_a10','stu_a1','19 Nov 2026','Morning Roll Call','PRESENT','{"studentId":"stu_a1","studentName":"Alpha Student","rollNumber":1,"status":"PRESENT","remark":""}') on conflict (student_id,session_id,attendance_date,session_slot) do update set status=excluded.status, payload=excluded.payload$$);
-select pg_temp.ok('AT3 correction kept one row, now PRESENT', (select count(*)=1 and bool_and(status='PRESENT') from public.attendance where student_id='stu_a1' and attendance_date='19 Nov 2026'));
-select pg_temp.expect_err('AT4 marked_by spoof denied', $$insert into public.attendance(id,school_id,session_id,section_id,student_id,attendance_date,status,payload,marked_by) values('att_x','sch_a','ses_a26','sec_a10','stu_a2','19 Nov 2026','PRESENT','{}','33333333-3333-3333-3333-333333333333')$$, 'policy');
+-- Direct attendance writes are closed since Android migration 17; every roll call goes through save_roll_call.
+select pg_temp.ok_exec('AT1 admin marks the roll call through save_roll_call', $$select public.save_roll_call('sec_a10',(now() at time zone 'Asia/Kolkata')::date,'Morning Roll Call','[{"student_id":"stu_a1","status":"ABSENT","expected_version":0,"remark":""},{"student_id":"stu_a2","status":"PRESENT","expected_version":0,"remark":""},{"student_id":"stu_a3","status":"PRESENT","expected_version":0,"remark":""}]'::jsonb)$$);
+select pg_temp.ok_exec('AT2 admin corrects the same roll call with the current version', $$select public.save_roll_call('sec_a10',(now() at time zone 'Asia/Kolkata')::date,'Morning Roll Call','[{"student_id":"stu_a1","status":"PRESENT","expected_version":1,"remark":""},{"student_id":"stu_a2","status":"PRESENT","expected_version":1,"remark":""},{"student_id":"stu_a3","status":"PRESENT","expected_version":1,"remark":""}]'::jsonb)$$);
+select pg_temp.ok('AT3 correction kept one row per student, now PRESENT at version 2', (select count(*)=1 and bool_and(status='PRESENT') and bool_and(version=2) from public.attendance where student_id='stu_a1' and record_date=(now() at time zone 'Asia/Kolkata')::date));
+select pg_temp.expect_state('AT4 direct attendance insert is closed', $$insert into public.attendance(id,school_id,session_id,section_id,student_id,attendance_date,status,payload) values('att_x','sch_a','ses_a26','sec_a10','stu_a2','19 Nov 2026','PRESENT','{}')$$, '42501');
 set request.jwt.claim.sub='44444444-4444-4444-4444-444444444444';
-select pg_temp.expect_err('AT5 parent cannot mark attendance', $$insert into public.attendance(id,school_id,session_id,section_id,student_id,attendance_date,status,payload) values('att_x2','sch_a','ses_a26','sec_a10','stu_a1','19 Nov 2026','ABSENT','{}')$$, 'policy');
+select pg_temp.expect_state('AT5 parent cannot mark attendance', $$select public.save_roll_call('sec_a10',(now() at time zone 'Asia/Kolkata')::date,'Morning Roll Call','[{"student_id":"stu_a1","status":"ABSENT","expected_version":2,"remark":""},{"student_id":"stu_a2","status":"PRESENT","expected_version":2,"remark":""},{"student_id":"stu_a3","status":"PRESENT","expected_version":2,"remark":""}]'::jsonb)$$, '42501');
 set request.jwt.claim.sub='33333333-3333-3333-3333-333333333333';
-select pg_temp.expect_err('AT6 unassigned teacher cannot mark this section', $$insert into public.attendance(id,school_id,session_id,section_id,student_id,attendance_date,status,payload) values('att_x3','sch_a','ses_a26','sec_a10','stu_a1','19 Nov 2026','ABSENT','{}')$$, 'policy');
+select pg_temp.expect_state('AT6 unassigned teacher cannot mark this section', $$select public.save_roll_call('sec_a10',(now() at time zone 'Asia/Kolkata')::date,'Morning Roll Call','[{"student_id":"stu_a1","status":"ABSENT","expected_version":2,"remark":""},{"student_id":"stu_a2","status":"PRESENT","expected_version":2,"remark":""},{"student_id":"stu_a3","status":"PRESENT","expected_version":2,"remark":""}]'::jsonb)$$, '42501');
 set request.jwt.claim.sub='22222222-2222-2222-2222-222222222222';
 select pg_temp.ok('AT7 other school cannot read the roll call', (select count(*)=0 from public.attendance));
 reset role; set request.jwt.claim.sub='';

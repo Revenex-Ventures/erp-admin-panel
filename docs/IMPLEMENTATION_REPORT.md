@@ -149,3 +149,130 @@ Nothing has been pushed. All work is in local commits on `wip/reconciliation`.
 - Playwright end-to-end tests, load tests, backup and restore drill, monitoring: need a hosted staging project.
 - `validation/full_test.sql`: edited, never run (no PostgreSQL here).
 - Hosted staging: **needs from you** the Supabase project URL, publishable key, and a database connection string for a *staging* project (never production), plus access to deploy the `admin-accounts` function. Without them nothing here has run against real Supabase.
+
+---
+
+# Round 2: remaining Phase 5, verification, Android document issue, concurrency, rollover preparation
+
+Date: 2026-12-09. Branch `wip/reconciliation`. Nothing pushed, merged or deployed. This round stopped before Phase 6 (rollover) and before staging, as instructed.
+
+## Verified where
+
+| Level | What it covers | What it does not cover |
+| --- | --- | --- |
+| **Locally verified, real PostgreSQL** (throw-away server from `embedded-postgres`, version 19 beta) | 25-check concurrency test on up to 24 simultaneous connections; the 85-check `full_test.sql` RLS suite (first time it has been executed anywhere) | Supabase's own Postgres version, GoTrue, PostgREST, Storage API, real JWTs |
+| **Locally verified, in-process PostgreSQL (PGlite)** | All migrations (Android 24 + panel 14), every RPC, RLS, tenant isolation, seed, demo reset | Concurrency (single connection) |
+| **Locally verified, component tests** (Vitest, mocked `api`) | 39 tests: what each screen sends, confirmations, reason requirements, server-error display, pagination calls | Real network, real browser rendering, layout at tablet and phone widths (not checked) |
+| **Mock server smoke tests** | Paging, search, expense edit/void, rename walked over HTTP | Not proof of security or tenancy |
+| **Hosted-verified** | **Nothing.** No hosted Supabase project exists for this work | Everything in the table above remains local until staging |
+
+## Completed tasks
+
+### 1. Remaining Phase 5
+| Item | Result |
+| --- | --- |
+| Faculty create, edit, archive, restore | Add faculty creates a teacher login with sections through the Edge Function. Edit uses `save_faculty_profile` (validated, name syncs to the login profile) and `set_teacher_sections` (real assignment rows; the old free-text "classes taught" field that could drift from the real assignments is gone). Archive requires a reason, removes teaching assignments, keeps the record, and switches the login off; restore brings the earlier sections back. If only the login step fails the screen says so. Active and Archived views, history, pagination. |
+| Calendar edit and delete | Edit existed; delete added with a reason (`delete_catalog_record`), snapshot kept in history; search and category filter; history. |
+| Library edit and delete | Server-side search and pages; the issued counter can no longer be set from the browser or reset by an edit; a book with copies out cannot be removed. |
+| Inventory edit and delete | Server-side search and pages; removal is a write-off with a reason and a snapshot. |
+| Expense edit with financial audit history | Edit needs a reason; stored before/after in `record_revisions`; void instead of delete (row stays, excluded from totals, cannot be edited again); future dates, zero or fractional amounts and unknown categories refused; direct table writes revoked. Totals come from the database, not the visible page. History dialog. |
+| Transport editing | Add, edit and remove routes with validation (capacity, times, phone, stops), history, search, pages. A route with students assigned cannot be removed. |
+| Pagination | Server-side (database range, count, order, search) on Fees, Expenses, Library, Inventory, Faculty, Receipts, Activity, Transport. Totals for Fees, Receipts and Expenses are database aggregates. Stale responses can no longer overwrite newer ones (`useAsync` fix). |
+| Class and section rename | Investigated first: grade and division are stored as **text** in student, fee, timetable, assignment, exam and study-material payloads, and as `"grade-division"` labels in `teachers.assignedClasses`. Rename runs in one transaction and updates those rows **by section id** (never by text search), touches no money fields, leaves free text that merely mentions the old name alone, rejects duplicates and unsafe characters, and records a revision. Verified by tests that plant a student of another class and a note containing the old name. |
+| Dead controls | Dashboard leave approve/reject now shows success or the server error instead of failing silently. All entries in the module directory have routes. Earlier rounds removed the inert Attendance tabs. |
+
+### 2. Workflow verification
+Create, read, update and delete or archive were checked for: expenses, events, books, assets, routes, faculty, classes and sections, admissions, parent links. Each RPC test covers teacher and parent denial, deactivated-admin denial, other-school denial, validation limits, audit or revision rows. The multi-school negative suite (46 tables, both directions) was re-run after the new migration.
+
+### 3. Android document issue
+Resolved on the panel side, no Android change. Details in `docs/ANDROID_COMPATIBILITY.md` (finding 1): how Android decides a file is linked (`file_grants`), the impact, the fix (a stricter `owns_unlinked_file` in panel migration 24), the test that proves it, and the **proposed Android migration** needed so a future Android migration does not undo it. That Android change has **not** been made.
+
+### 4. Stronger tests
+- `validation/concurrency.test.mjs` (real PostgreSQL, separate connections): 10 simultaneous enrollments get 10 distinct, gap-free numbers and distinct roll numbers; 6 simultaneous finalizations of one application give exactly one winner (others `40001`); 3 of 6 enrollments forced to fail roll back without burning numbers or leaving students; a manual number is skipped under a race; 3 simultaneous enrollments with one admission number give exactly one success (`23505`); 5 simultaneous publishes use one approval once; 6 simultaneous counter payments with one client id create one receipt and move the balance once.
+- `validation/run_full_test.mjs` executes `validation/full_test.sql`. First run: 71 pass, 14 fail. All 14 were stale checks written before later contracts (Android's `decide_leave` messages, direct attendance writes revoked in Android migration 17, and expenses now written through RPCs). They were rewritten to the current contracts (attendance via `save_roll_call`, expense void instead of delete) rather than removed. Now 85 pass, 0 fail, 0 statement errors.
+- `validation/records_faculty.test.mjs`: 111 checks for expenses, events, books, assets, routes, faculty, rename and document protection.
+- Component tests added for Expense, Faculty and Library; total 39.
+
+### 5. Rollover preparation
+`docs/ROLLOVER_POLICY_DECISIONS.md`: how the data is shaped today, nine decision areas (session creation, promotion rules, repeaters, leavers and transfers, capacity, fee carry-forward, outstanding balances, retention, parents), each as a school-configurable choice, plus a proposed plan, preview, approve, apply design. **Nothing implemented.**
+
+## Files and migrations changed in this round
+
+Migration: `supabase/migrations/202612010024_records_and_faculty.sql` (new). Earlier in the branch: 019 to 023 (see CHANGES_README).
+
+Backend and tests: `validation/records_faculty.test.mjs`, `validation/concurrency.test.mjs`, `validation/run_full_test.mjs`, `validation/lib/pgharness.mjs`, `validation/full_test.sql` (rewritten stale checks), `validation/run-all.mjs` (14 suites).
+
+Frontend: `src/api.ts`, `src/types.ts`, `src/components/ui.tsx` (stale-response guard, `Pager`), `src/components/RecordTools.tsx` (reason dialog, history dialog, temporary password notice), `src/lib/usePaged.ts`, `src/pages/{Expense,Faculty,Calendar,Library,Inventory,Transport,Fees,Receipts,Activity,Structure,Dashboard}.tsx`, tests `src/pages/{Expense,Faculty,Library}.test.tsx`.
+
+Mock and docs: `mock/supabase.mjs` (filters, order, paging, content-range, new RPCs), `docs/ROLLOVER_POLICY_DECISIONS.md`, `docs/ANDROID_COMPATIBILITY.md`, `docs/MIGRATION_OWNERSHIP.md`, `README.md`, `CHANGES_README.md`, this report.
+
+Dev dependencies added: `embedded-postgres`, `pg`.
+
+## Test commands and actual results (end of round 2)
+
+| Command | Result |
+| --- | --- |
+| `node validation/run-all.mjs` | **14 passed, 0 failed, 0 blocked** (reconcile, attendance, fee publication, seed, storage, admissions, parent links, school policy, multi-school negative, demo reset, records/faculty/rename/document protection, concurrency on real PostgreSQL, full RLS suite on real PostgreSQL, admin-accounts function) |
+| `npx vitest run` | 8 files, **39 tests passed** |
+| `npm run lint` | 0 errors, 19 warnings |
+| `npm run build` | success |
+
+## Security findings and fixes this round
+- Expenses could be edited or deleted with no reason or history, and their amount, date and category were unvalidated: closed (RPC only, revisions, void, validation).
+- A book's issued counter was settable from the browser: now server controlled.
+- A deactivated or archived teacher kept teaching assignments: archive removes them and the login is switched off.
+- Stored admission documents could be deleted by their uploader: fixed (see above).
+- Attendance, leave and expense SQL checks had silently gone stale; the suite now runs and is current.
+
+## Remaining known risks
+- **PostgREST syntax is unverified.** The panel builds filters such as `or=(payload->>name.ilike.%x%,...)`, `order=payload->>title` and `payload->>status=eq.X`. They follow PostgREST's documented syntax and work against the mock, but they have not run against a real PostgREST. First thing to check on staging.
+- **Storage and Edge Functions** (upload, signed URLs, `inspect-document`, `admin-accounts`) have not run against hosted Supabase.
+- Real-PostgreSQL tests use PostgreSQL 19 beta from `embedded-postgres`, not Supabase's version.
+- Replacing `owns_unlinked_file` in a panel migration can be undone by a later Android migration (see the proposal).
+- The direct table grants Android relies on (events, library, inventory, transport) remain, so a staff user calling the table API directly can still bypass the new validation and revision history. Closing that needs the Android owner's agreement.
+- Date formats for students (`dob`, `admissionDate`) differ between admission and older rows.
+- Pages were not checked in a browser at desktop, tablet and phone widths; only component tests and the mock were run.
+- No Playwright end-to-end tests, load tests, accessibility audit tool run, or hosted staging yet.
+- Not started from the broader master plan: dashboard analytics review, news and announcements module, reviews and feedback, notification preferences and targeting, email/SMS/WhatsApp/push, Google sign-in, MFA, forced password change, login rate limits, backups and monitoring documents.
+
+## Decisions needed from you
+1. **Android owner:** approve the proposed migration that adds the admission-document check to `owns_unlinked_file` on the Android side, and confirm whether any cleanup job for old unlinked files exists or is planned.
+2. **Direct table grants** for events, library, inventory and transport: may they be revoked now that validated RPCs exist (needs Android app check first)?
+3. **Hard delete vs archive** for library books, inventory and events: I used removal with a stored snapshot. If a school wants archived-but-visible records instead, say so.
+4. **Faculty archive** also switches off the login. Confirm that is wanted.
+5. **Rollover:** the policy questions in `docs/ROLLOVER_POLICY_DECISIONS.md`, and a named school contact.
+6. **Date format** for `dob` and `admissionDate`.
+7. Whether to continue with the broader master plan items listed above (communication modules, MFA, dashboards, E2E, operations documents) and in what order.
+
+## Credentials and accounts still needed (nothing provided or invented)
+| Needed for | What | Where it goes |
+| --- | --- | --- |
+| Hosted staging | A **staging** Supabase project: URL, publishable (anon) key, database connection string for migrations | `.env.local` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`); the connection string only in your shell for `psql` or the Supabase CLI, never in Git |
+| Edge Function deploy | Supabase CLI access to that project; the function secrets `ADMIN_ACCOUNTS_ENABLED=true` and the built-in service role key (Supabase injects it) | Supabase function secrets |
+| Google sign-in | Google Cloud OAuth client id and secret; redirect URL | Supabase Auth settings |
+| MFA | Enable TOTP in the project's Auth settings | Dashboard |
+| Online payments testing | Razorpay **test** key id, key secret, webhook secret | Supabase function secrets, owned by the Android repo's function |
+| Email / SMS / WhatsApp / push | Provider choice first (for example Resend, MSG91, WhatsApp Business, Firebase), then keys | Supabase secrets; not started |
+| CI database job | A read-only token for the Android repository as `ANDROID_REPO_TOKEN`, and variable `ANDROID_REPO` | GitHub repository settings |
+
+## Exact steps to run everything locally
+```bash
+npm install
+# 1. screens against the mock server
+npm run mock                       # terminal 1, port 9999
+#    .env.local: VITE_SUPABASE_URL=http://localhost:9999  VITE_SUPABASE_PUBLISHABLE_KEY=any-string
+npm run dev                        # terminal 2, sign in with any email and password
+# 2. checks
+npm run lint && npm run build
+npm test                           # 39 component tests
+npm run test:db                    # 14 suites; needs the Android checkout at D:/VS Code/Revenex Android (read only) or REVENEX_ANDROID_DIR
+```
+If Node reports `Fatal process out of memory: Zone` or `Array buffer allocation failed`, close other programs and use `node --liftoff-only` (the runner does).
+
+## Exact steps for staging later (not done, needs your approval and a staging project)
+1. Create a Supabase project named for staging. Apply Android migrations 0001 to 0024, then the panel migrations in filename order (`202611180009` to `202612010024`).
+2. Deploy the Edge Functions from this repo (`admin-accounts`) and the Android repo (`inspect-document`, payments) with their secrets.
+3. Run `supabase/seed.sql` (demo schools only, never on a database with a real school; `supabase/demo_reset.sql` refuses if one exists).
+4. Point `.env.local` at the project, `npm run build`, serve `dist`.
+5. First checks on staging: the PostgREST filter syntax listed above, document upload and signed URL, `inspect-document`, account creation, deactivated-login refusal, sign-in as the seeded demo users.
+6. Run the multi-school negative suite against real JWTs, then the Android cross-checks in `docs/ANDROID_COMPATIBILITY.md`.

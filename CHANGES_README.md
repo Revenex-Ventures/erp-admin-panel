@@ -12,11 +12,11 @@ Full per-task detail and test output: `docs/IMPLEMENTATION_REPORT.md`.
 | 2 Architecture docs | Done |
 | 3 Security and data fixes | Done |
 | 4 Admissions workflow | Done |
-| 5 Module completion | **Partly done** (parent links, accounts, notifications, structure, attendance, documents, reports, settings policy, accessibility). Faculty create/archive, Calendar/Library/Inventory/Expense gaps and pagination on other pages remain |
+| 5 Module completion | **Done locally** (parent links, accounts, notifications, structure incl. safe rename, attendance, documents, reports, settings policy, faculty create/edit/archive, calendar, library, inventory, expense edit/void with history, transport, server-side pagination, accessibility). Not browser-checked, not run against hosted Supabase |
 | 6 Workflows and academic-year rollover | Not started (rollover needs the school's rules) |
 | 7 Multi-school tests and demo reset | Done |
 | 8 Android compatibility | Done as a read-only review; no device run |
-| 9 Automated tests and CI | Partly done (24 component tests, test runner, CI file). No Playwright or load tests |
+| 9 Automated tests and CI | Partly done (39 component tests, 14 database suites incl. real-PostgreSQL concurrency and the full RLS suite, CI file not yet run). No Playwright or load tests |
 | 10 Hosted staging and production readiness | Not started: needs a Supabase staging project from you |
 
 The panel is not production ready. Nothing has run against a hosted Supabase project.
@@ -78,18 +78,25 @@ Files: `supabase/migrations/202612010021_admissions.sql`, `src/components/Admiss
 - **Demo reset:** `supabase/demo_reset.sql` and `scripts/demo-reset.mjs`; the database refuses to run it if any school is not a demo school.
 - **Docs:** `docs/ANDROID_COMPATIBILITY.md`.
 
+### Round 2 additions (details and test output in docs/IMPLEMENTATION_REPORT.md)
+- **Migration `202612010024_records_and_faculty`:** `record_revisions` (before and after history with reason); `save_expense`, `void_expense`, `expense_totals`; `save_catalog_record` and `delete_catalog_record` for events, library books, inventory and transport routes; `save_faculty_profile`, `set_teacher_sections`, `set_teacher_archived`; `rename_class` and `rename_section` (rows found by section id, money fields untouched); `fee_totals`, `receipt_totals`; a stricter `owns_unlinked_file` that protects admission documents. Direct writes to `expenses` are revoked: expenses are voided, never deleted.
+- **Screens:** Faculty (add, edit, assign sections, archive, restore, history), Expense (edit, void, history, database totals), Calendar, Library, Inventory and Transport (edit, remove with reason, history), Structure (rename class and section), server-side search and pages on Fees, Expenses, Library, Inventory, Faculty, Receipts, Activity and Transport, Dashboard leave actions now show errors.
+- **Tests:** real-PostgreSQL concurrency test (25 checks, up to 24 connections), the 85-check RLS suite executed for the first time (14 stale checks rewritten), 111-check records/faculty/rename test, 15 more component tests (39 total). `npm run test:db` now runs 14 suites.
+- **Docs:** `docs/ROLLOVER_POLICY_DECISIONS.md` (nothing implemented), Android document finding resolved in `docs/ANDROID_COMPATIBILITY.md` with a proposed Android migration (not made).
+- **Dev dependencies added:** `embedded-postgres`, `pg`.
+
 ## How to run the checks
 
 ```bash
 npm run lint
 npm run build
-npm test                # 24 component tests
-npm run test:db         # all 11 database and Edge Function suites (needs the Android checkout, read only)
+npm test                # 39 component tests
+npm run test:db         # all 14 database and Edge Function suites (needs the Android checkout, read only)
 ```
 
 Individual suites: `node --liftoff-only validation/<name>.mjs` and `node --test supabase/functions/admin-accounts/core.test.mjs`.
 
-The database tests need the Android repo at `D:/VS Code/Revenex Android` (read only), or set `REVENEX_ANDROID_DIR`. Last run: all pass (11 database suites, 24 component tests); lint 0 errors and 18 warnings; build succeeds.
+The database tests need the Android repo at `D:/VS Code/Revenex Android` (read only), or set `REVENEX_ANDROID_DIR`. Last run: all 14 database suites pass, 39 component tests pass; lint 0 errors and 19 warnings; build succeeds.
 
 If Node stops with `Fatal process out of memory: Zone` before a test starts, use `node --liftoff-only`. It is a low-RAM problem on this PC, not a test failure.
 
@@ -100,7 +107,7 @@ To try the screens without a backend: `npm run mock`, then `npm run dev` (see th
 - Parallel enrollments are protected by a row lock but were not run concurrently in tests.
 - Admission documents are not "linked" in the Android base's sense, so an Android-side cleanup of old unlinked files could delete them. This needs checking in Phase 8 and may need a coordinated Android change.
 - Not done: Google sign-in, TOTP MFA, forced password change at first login (these need Supabase project settings and a later migration).
-- Faculty create/archive, Calendar/Library/Inventory/Expense edit and delete gaps, pagination on the other list pages, class and section rename, and the rest of Phases 6 and 10 are still open.
+- Still open: academic rollover (needs school decisions), hosted staging, Playwright and load tests, Google sign-in, MFA, forced password change, communication modules (news, reviews, email/SMS/push), PostgREST filter syntax not yet run against real PostgREST, the Android-side migration for document protection.
 - The mock server keeps one school and does not enforce tenancy.
 
 ## Reviewing the changes

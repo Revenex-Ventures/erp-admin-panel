@@ -148,13 +148,12 @@ VITE_SUPABASE_PUBLISHABLE_KEY=any-string
 
 ### Verification Suites
 ```bash
-node validation/reconcile_test.mjs                            # 24 Android + 10 Admin migrations in PGlite
-node validation/attendance_rpc.test.mjs                       # save_roll_call RPC & concurrency checks
-node validation/test_seed.mjs                                 # Verifies supabase/seed.sql on reconciled schema
-node --test supabase/functions/admin-accounts/core.test.mjs   # Edge Function unit tests
-npm run lint                                                  # oxlint
-npm run build                                                 # tsc -b && vite build
+npm run lint
+npm run build
+npm test                # 39 component tests (Vitest, Testing Library)
+npm run test:db         # 14 database and Edge Function suites; needs the Android checkout (read only)
 ```
+The database suites run on in-process PostgreSQL (PGlite), and two of them (`concurrency` and the 85-check `full_test.sql` RLS suite) run on a throw-away real PostgreSQL started from the `embedded-postgres` dev dependency. Use `node --liftoff-only` if Node runs out of memory while loading PGlite. See `CHANGES_README.md` and `docs/IMPLEMENTATION_REPORT.md` for results and limits.
 
 ---
 

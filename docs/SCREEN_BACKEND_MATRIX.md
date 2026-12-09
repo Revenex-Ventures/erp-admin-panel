@@ -1,5 +1,7 @@
 # Screen to backend matrix
 
+> **Update, end of round 2:** the gaps listed below for Faculty, Calendar, Library, Inventory, Expense, Transport, Structure (rename), Fees, Receipts, Activity, Parent Links, Accounts, Notifications, Documents, Reports and Settings have been closed; see `docs/IMPLEMENTATION_REPORT.md`. Those screens now use `listPage` (server paging) and the RPCs `save_expense`, `void_expense`, `save_catalog_record`, `delete_catalog_record`, `save_faculty_profile`, `set_teacher_sections`, `set_teacher_archived`, `rename_class`, `rename_section`, `link_parent_student`, `save_school_policy`. Still open: Transport student assignment, Timetable/Structure duplication, Exams, Assignments and Materials are read-only by design.
+
 Source: `src/App.tsx`, `src/api.ts` and `src/pages/*.tsx`. The api-function and table columns were extracted from the code. The "Gaps" column combines the 2026-12 audit with that extraction; gaps not re-checked line by line are marked as audit findings in the Phase 5 task for each screen. Items marked *(planned)* are scheduled in the master plan.
 
 | Route | Page | api.ts functions | Tables / RPCs | Gaps |

@@ -32,6 +32,15 @@ export default function Dashboard() {
   const { profile } = useAuth();
   const ctx = { schoolId: profile!.school_id, sessionId: profile!.session_id };
   const [reviewing, setReviewing] = React.useState<string | null>(null);
+  const [leaveMessage, setLeaveMessage] = React.useState<{ ok: boolean; text: string } | null>(null);
+  // One place for both buttons: shows the server's answer instead of failing silently.
+  const decideLeave = (id: string, status: 'APPROVED' | 'REJECTED') => {
+    setReviewing(id); setLeaveMessage(null);
+    api.reviewLeave(id, status, '')
+      .then(() => setLeaveMessage({ ok: true, text: status === 'APPROVED' ? 'Leave approved.' : 'Leave rejected.' }))
+      .catch((e: Error) => setLeaveMessage({ ok: false, text: e.message }))
+      .finally(() => { setReviewing(null); reload(); });
+  };
   const { data, error, loading, reload } = useAsync(async () => {
     const [students, fees, leaves, notices, attendance] = await Promise.all([
       api.listStudents(ctx), api.listFeeRecords(ctx), api.listLeaves(ctx), api.listNotices(ctx),
@@ -132,6 +141,7 @@ export default function Dashboard() {
       </Panel>
 
       <Panel to="/approvals" icon="approvals" title="Leave approvals" span={8} tone="approvals" badge={pendingLeaves.length}>
+        {leaveMessage && <div className={leaveMessage.ok ? 'hint' : 'error-box'} role={leaveMessage.ok ? 'status' : 'alert'}>{leaveMessage.text}</div>}
         {pendingLeaves.length === 0 && reviewedLeaves.length === 0 ? (
           <div className="empty-note">Nothing waiting. Reviewed requests stay in Approvals.</div>
         ) : (
@@ -145,11 +155,11 @@ export default function Dashboard() {
                   {l.payload.reason && <div className="sub">{l.payload.reason}</div>}
                 </div>
                 <button className="btn small primary" disabled={reviewing === l.id}
-                  onClick={() => { setReviewing(l.id); api.reviewLeave(l.id, 'APPROVED', '').finally(() => { setReviewing(null); reload(); }); }}>
+                  onClick={() => decideLeave(l.id, 'APPROVED')}>
                   Approve
                 </button>
                 <button className="btn small danger" disabled={reviewing === l.id}
-                  onClick={() => { setReviewing(l.id); api.reviewLeave(l.id, 'REJECTED', '').finally(() => { setReviewing(null); reload(); }); }}>
+                  onClick={() => decideLeave(l.id, 'REJECTED')}>
                   Reject
                 </button>
               </div>

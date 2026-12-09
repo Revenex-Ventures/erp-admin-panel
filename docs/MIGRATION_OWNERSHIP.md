@@ -27,10 +27,11 @@ Natural filename order across both repos: Android `202610...` first, then panel 
 | `202611200018_admin_hardening` | Deactivation guard on every admin RPC; `review_leave` routed through `decide_leave` |
 | `202612010019_fee_publication_approval` | Server-side approval gate for fee publishing |
 | `202612010020_storage_and_indexes` | Indexes only (storage and notification policies already exist in the base) |
-| planned `...021_admissions` | Admission applications, documents, status events, counters, RPCs |
-| planned `...022_parent_links` | Validated link/unlink RPCs |
-| planned `...023_profile_auth_flags` | `must_change_password` and MFA flags |
-| planned `...024_academic_rollover` | Rollover plan/approval/atomic RPC (gated by a policy decision) |
+| `202612010021_admissions` | Admission applications, documents, status events, counters, RPCs |
+| `202612010022_parent_links` | Validated link and unlink RPCs |
+| `202612010023_school_policy` | Validated admissions policy editor RPC |
+| `202612010024_records_and_faculty` | Revision history, expense edit and void, validated save and delete for events, books, assets and routes, faculty profile, sections and archive, class and section rename, list totals, admission-document protection (replaces `erp_private.owns_unlinked_file` with a stricter version) |
+| planned | `must_change_password` and MFA flags; academic rollover (needs school decisions, see `docs/ROLLOVER_POLICY_DECISIONS.md`) |
 
 ## Conventions for every panel migration
 
