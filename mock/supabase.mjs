@@ -335,6 +335,30 @@ const server = http.createServer(async (req, res) => {
     }
     return send(200, { published, skipped, unmapped, session: target, approval_id: approval.id });
   }
+  // ---- parent links ----
+  if (u.pathname === '/rest/v1/rpc/link_parent_student' && req.method === 'POST') {
+    const b = (await readBody(req)) ?? {};
+    const parent = (fx.profiles || []).find((p) => p.id === b.p_parent);
+    if (!parent || parent.role !== 'PARENT') return send(400, { message: 'Choose an account with the Parent role in this school', code: '23514' });
+    if (parent.deactivated_at) return send(400, { message: 'That parent account is deactivated', code: '23514' });
+    if (!(fx.students || []).some((s) => s.id === b.p_student)) return send(400, { message: 'Student not found in this school and session', code: '23514' });
+    const links = (fx.parent_student_links ??= []);
+    const existing = links.find((l) => l.parent_id === b.p_parent && l.student_id === b.p_student);
+    if (existing) return send(200, { id: existing.id, created: false });
+    if (links.filter((l) => l.student_id === b.p_student).length >= 6) return send(400, { message: 'This student already has 6 linked parent accounts', code: '23514' });
+    if (links.filter((l) => l.parent_id === b.p_parent).length >= 12) return send(400, { message: 'This parent account already has 12 linked students', code: '23514' });
+    const id = 'link_' + String(b.p_parent).replace(/-/g, '').slice(0, 12) + '_' + b.p_student;
+    links.push({ id, school_id: parent.school_id, session_id: parent.session_id, parent_id: b.p_parent, student_id: b.p_student });
+    return send(200, { id, created: true });
+  }
+  if (u.pathname === '/rest/v1/rpc/unlink_parent_student' && req.method === 'POST') {
+    const b = (await readBody(req)) ?? {};
+    const links = (fx.parent_student_links ??= []);
+    const i = links.findIndex((l) => l.id === b.p_link);
+    if (i < 0) return send(404, { message: 'Link not found', code: 'P0002' });
+    links.splice(i, 1);
+    return send(200, null);
+  }
   // ---- admissions (mirrors 202612010021_admissions.sql closely enough for screens) ----
   if (u.pathname.startsWith('/storage/v1/object/') && req.method === 'POST') {
     if (u.pathname.startsWith('/storage/v1/object/sign/')) return send(200, { signedURL: u.pathname.replace('/storage/v1', '') + '?token=mock' });

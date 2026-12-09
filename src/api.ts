@@ -521,6 +521,7 @@ export function adminCreateAccount(input: CreateAccountInput) {
   };
   if (input.password) body.password = input.password;
   if (input.role === 'PARENT' && input.studentId) body.student_ids = [input.studentId];
+  if (input.role === 'STUDENT' && input.studentId) body.student_id = input.studentId;
   if (input.role === 'TEACHER' || input.role === 'CLASS_TEACHER') {
     body.teacher = {
       department: input.department ?? '',
@@ -576,6 +577,17 @@ export async function listParentLinks(ctx: Ctx): Promise<ParentStudentLink[]> {
   const { data, error } = await scoped('parent_student_links', ctx).order('id').limit(1000);
   if (error) throw error;
   return (data ?? []) as ParentStudentLink[];
+}
+
+export async function linkParentStudent(parentId: string, studentId: string): Promise<{ id: string; created: boolean }> {
+  const { data, error } = await supabase.rpc('link_parent_student', { p_parent: parentId, p_student: studentId });
+  if (error) throw error;
+  return data as { id: string; created: boolean };
+}
+
+export async function unlinkParentStudent(linkId: string): Promise<void> {
+  const { error } = await supabase.rpc('unlink_parent_student', { p_link: linkId });
+  if (error) throw error;
 }
 
 export async function listParentProfiles(ctx: Ctx): Promise<Profile[]> {

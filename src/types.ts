@@ -135,7 +135,7 @@ export interface ParentStudentLink {
 }
 
 // Admin-accounts edge function actions (supabase/functions/admin-accounts).
-export type AccountRole = 'PRINCIPAL' | 'ADMIN' | 'ACCOUNTANT' | 'TEACHER' | 'CLASS_TEACHER' | 'PARENT';
+export type AccountRole = 'PRINCIPAL' | 'ADMIN' | 'ACCOUNTANT' | 'TEACHER' | 'CLASS_TEACHER' | 'PARENT' | 'STUDENT';
 export interface CreateAccountInput {
   action: 'create';
   role: AccountRole;
