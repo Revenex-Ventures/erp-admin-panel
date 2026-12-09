@@ -3,6 +3,7 @@ import { useAuth } from '../auth';
 import * as api from '../api';
 import type { SchoolEvent } from '../types';
 import { Card, Empty, ErrorBox, Field, Modal, Pill, Spinner, useAsync } from '../components/ui';
+import { ReasonDialog, RevisionHistory } from '../components/RecordTools';
 
 const CATEGORIES = ['ACADEMIC', 'SPORTS', 'CULTURAL', 'MEETING', 'EXAM', 'HOLIDAY', 'OTHER'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -36,6 +37,11 @@ export default function Calendar() {
   const [form, setForm] = useState({ title: '', description: '', date: '', time: '', location: '', category: 'ACADEMIC', organizer: '' });
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<SchoolEvent | null>(null);
+  const [history, setHistory] = useState<SchoolEvent | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
 
   if (loading) return <Spinner />;
   if (error || !data) return <ErrorBox message={error ?? 'Failed to load events'} />;
@@ -45,7 +51,10 @@ export default function Calendar() {
     if (!m) return 0;
     return new Date(Number(m[3]), MONTHS.indexOf(m[2]), Number(m[1])).getTime();
   };
-  const rows = data.slice().sort((a, b) => ts(a.payload.date) - ts(b.payload.date));
+  const q = query.trim().toLowerCase();
+  const rows = data
+    .filter((e) => (!categoryFilter || e.payload.category === categoryFilter) && (!q || (e.payload.title ?? '').toLowerCase().includes(q) || (e.payload.location ?? '').toLowerCase().includes(q)))
+    .sort((a, b) => ts(a.payload.date) - ts(b.payload.date));
 
   function open(ev: SchoolEvent | 'new') {
     setEditing(ev);
@@ -68,16 +77,28 @@ export default function Calendar() {
       const title = form.title.trim();
       if (!title) throw new Error('Name the event');
       if (!form.date) throw new Error('Pick the event date');
-      const id = editing === 'new' ? `evt_${Date.now().toString(36)}` : editing.id;
-      await api.saveEvent({
-        id, school_id: ctx.schoolId, session_id: ctx.sessionId,
-        payload: {
-          id, schoolId: ctx.schoolId, title, description: form.description.trim(),
-          date: toStorageDate(form.date), time: form.time.trim(), location: form.location.trim(),
-          category: form.category, organizer: form.organizer.trim(),
-        },
+      await api.saveCatalogRecord('events', editing === 'new' ? null : editing.id, {
+        title, description: form.description.trim(), date: toStorageDate(form.date), time: form.time.trim(),
+        location: form.location.trim(), category: form.category, organizer: form.organizer.trim(),
       });
+      setNotice(editing === 'new' ? 'Event added.' : 'Event updated.');
       setEditing(null);
+      reload();
+    } catch (err) {
+      setActionError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmRemove(why: string) {
+    if (!removing) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await api.deleteCatalogRecord('events', removing.id, why);
+      setNotice('Event removed. Its details are kept in the history.');
+      setRemoving(null);
       reload();
     } catch (err) {
       setActionError((err as Error).message);
@@ -89,10 +110,16 @@ export default function Calendar() {
   return (
     <div>
       <div className="toolbar">
-        <div className="muted" style={{ fontSize: 13 }}>
-          School calendar. Removal is operator-only (the backend grants staff add and edit, not delete).
-        </div>
+        <Field inline label="Search"><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Title or location" /></Field>
+        <Field inline label="Category">
+          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+            <option value="">All</option>{CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </Field>
+        <div className="spacer" />
+        <span className="muted" style={{ fontSize: 13 }}>School calendar. Events appear in the app for everyone in the school.</span>
       </div>
+      {notice && <p className="hint" role="status">{notice}</p>}
 
       <Card title={`Events (${rows.length})`} actions={<button className="btn primary" onClick={() => open('new')}>Add event</button>}>
         {rows.length === 0 ? <Empty>No events scheduled.</Empty> : (
@@ -110,7 +137,7 @@ export default function Calendar() {
                   <td data-label="Time">{e.payload.time ?? '-'}</td>
                   <td data-label="Location">{e.payload.location ?? '-'}</td>
                   <td data-label="Organiser">{e.payload.organizer ?? '-'}</td>
-                  <td className="sticky-action"><button className="btn" onClick={() => open(e)}>Edit</button></td>
+                  <td className="sticky-action"><button className="btn small" onClick={() => open(e)}>Edit</button>{' '}<button className="btn small" onClick={() => setHistory(e)}>History</button>{' '}<button className="btn small danger" onClick={() => { setActionError(null); setRemoving(e); }}>Remove</button></td>
                 </tr>
               ))}
             </tbody>
@@ -142,6 +169,12 @@ export default function Calendar() {
           </form>
         </Modal>
       )}
+      {removing && (
+        <ReasonDialog title="Remove this event?" confirmLabel="Remove event" busy={busy} error={actionError}
+          body={<p>{removing.payload.title} on {removing.payload.date} disappears from the calendar and from the app. The details stay in the history.</p>}
+          onConfirm={confirmRemove} onClose={() => setRemoving(null)} />
+      )}
+      {history && <RevisionHistory ctx={ctx} table="events" recordId={history.id} title={history.payload.title ?? history.id} onClose={() => setHistory(null)} />}
     </div>
   );
 }

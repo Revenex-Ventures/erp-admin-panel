@@ -2,7 +2,11 @@ import React, { useState } from 'react';
 import { useAuth } from '../auth';
 import * as api from '../api';
 import type { InventoryAsset } from '../types';
-import { Card, Empty, ErrorBox, Field, Modal, Pill, Spinner, rupees, useAsync } from '../components/ui';
+import { Card, Empty, ErrorBox, Field, Modal, Pager, Pill, Spinner, rupees } from '../components/ui';
+import { ReasonDialog, RevisionHistory } from '../components/RecordTools';
+import { usePaged } from '../lib/usePaged';
+
+const PAGE = 25;
 
 const CONDITIONS = ['Good', 'Fair', 'Needs Repair', 'Damaged'];
 
@@ -16,7 +20,17 @@ function condTone(c: string | undefined): 'ok' | 'warn' | 'bad' | 'neutral' {
 export default function Inventory() {
   const { profile } = useAuth();
   const ctx = { schoolId: profile!.school_id, sessionId: profile!.session_id };
-  const { data, error, loading, reload } = useAsync(() => api.listInventory(ctx), [ctx.schoolId, ctx.sessionId]);
+  const list = usePaged<InventoryAsset>((page, search) => api.listPage<InventoryAsset>('inventory', ctx, {
+    page, pageSize: PAGE, search, searchColumns: ['payload->>itemName', 'payload->>category', 'payload->>location'], order: { column: 'payload->>itemName' },
+  }), [ctx.schoolId, ctx.sessionId], PAGE);
+  const data = list.data ? list.rows : null;
+  const loading = list.loading && !list.data;
+  const error = list.data ? null : list.error;
+  const reload = list.reload;
+  const [removing, setRemoving] = useState<InventoryAsset | null>(null);
+  const [history, setHistory] = useState<InventoryAsset | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
 
   const [editing, setEditing] = useState<InventoryAsset | 'new' | null>(null);
   const [form, setForm] = useState({ itemName: '', category: '', location: '', quantity: '1', condition: 'Good', purchaseDate: '', estimatedValue: '' });
@@ -26,7 +40,7 @@ export default function Inventory() {
   if (loading) return <Spinner />;
   if (error || !data) return <ErrorBox message={error ?? 'Failed to load inventory'} />;
 
-  const rows = [...data].sort((a, b) => (a.payload.itemName ?? a.id).localeCompare(b.payload.itemName ?? b.id));
+  const rows = data;
 
   function open(a: InventoryAsset | 'new') {
     setEditing(a);
@@ -38,6 +52,7 @@ export default function Inventory() {
           purchaseDate: a.payload.purchaseDate ?? '',
           estimatedValue: a.payload.estimatedValue != null ? String(a.payload.estimatedValue / 100) : '',
         });
+    setReason('');
     setActionError(null);
   }
 
@@ -53,16 +68,28 @@ export default function Inventory() {
       if (!Number.isFinite(quantity) || quantity < 1) throw new Error('Quantity must be at least 1');
       const valueRupees = form.estimatedValue.trim() ? Number(form.estimatedValue) : 0;
       if (!Number.isFinite(valueRupees) || valueRupees < 0) throw new Error('Estimated value cannot be negative');
-      const id = editing === 'new' ? `inv_${Date.now().toString(36)}` : editing.id;
-      await api.saveInventoryAsset({
-        id, school_id: ctx.schoolId, session_id: ctx.sessionId,
-        payload: {
-          id, schoolId: ctx.schoolId, itemName, category: form.category.trim(), location: form.location.trim(),
-          quantity, condition: form.condition, purchaseDate: form.purchaseDate.trim(),
-          estimatedValue: Math.round(valueRupees * 100),
-        },
-      });
+      await api.saveCatalogRecord('inventory', editing === 'new' ? null : editing.id, {
+        itemName, category: form.category.trim(), location: form.location.trim(), quantity, condition: form.condition,
+        purchaseDate: form.purchaseDate.trim(), estimatedValue: Math.round(valueRupees * 100),
+      }, reason.trim());
+      setNotice(editing === 'new' ? 'Asset added.' : 'Asset updated.');
       setEditing(null);
+      reload();
+    } catch (err) {
+      setActionError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmRemove(why: string) {
+    if (!removing) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await api.deleteCatalogRecord('inventory', removing.id, why);
+      setNotice('Asset removed. Its details are kept in the history.');
+      setRemoving(null);
       reload();
     } catch (err) {
       setActionError((err as Error).message);
@@ -74,12 +101,13 @@ export default function Inventory() {
   return (
     <div>
       <div className="toolbar">
-        <div className="muted" style={{ fontSize: 13 }}>
-          School asset register. Removal is operator-only (the backend grants staff add and edit, not delete).
-        </div>
+        <Field inline label="Search"><input value={list.input} onChange={(e) => list.setInput(e.target.value)} placeholder="Item, category or location" /></Field>
+        <div className="spacer" />
+        <span className="muted" style={{ fontSize: 13 }}>School asset register. Write-offs are removals with a reason; the history keeps the old record.</span>
       </div>
+      {notice && <p className="hint" role="status">{notice}</p>}
 
-      <Card title={`Assets (${rows.length})`} actions={<button className="btn primary" onClick={() => open('new')}>Add asset</button>}>
+      <Card title={`Assets (${list.total})`} actions={<button className="btn primary" onClick={() => open('new')}>Add asset</button>}>
         {rows.length === 0 ? <Empty>No assets recorded.</Empty> : (
           <table className="data stack-mobile">
             <thead><tr><th>Item</th><th>Category</th><th>Location</th><th style={{ textAlign: 'right' }}>Qty</th><th>Condition</th><th>Purchased</th><th style={{ textAlign: 'right' }}>Est. value</th><th className="sticky-action" /></tr></thead>
@@ -93,12 +121,13 @@ export default function Inventory() {
                   <td data-label="Condition"><Pill tone={condTone(a.payload.condition)}>{(a.payload.condition ?? 'UNKNOWN').toUpperCase()}</Pill></td>
                   <td data-label="Purchased">{a.payload.purchaseDate ?? '-'}</td>
                   <td data-label="Est. value" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{a.payload.estimatedValue != null ? rupees(a.payload.estimatedValue) : '-'}</td>
-                  <td className="sticky-action"><button className="btn" onClick={() => open(a)}>Edit</button></td>
+                  <td className="sticky-action"><button className="btn small" onClick={() => open(a)}>Edit</button>{' '}<button className="btn small" onClick={() => setHistory(a)}>History</button>{' '}<button className="btn small danger" onClick={() => { setActionError(null); setRemoving(a); }}>Remove</button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
+        {rows.length > 0 && <Pager page={list.page} pageSize={PAGE} total={list.total} onPage={list.setPage} />}
       </Card>
 
       {editing && (
@@ -116,6 +145,7 @@ export default function Inventory() {
               </Field>
               <Field label="Purchase date"><input maxLength={20} placeholder="e.g. Jun 2023" value={form.purchaseDate} onChange={(e) => setForm({ ...form, purchaseDate: e.target.value })} /></Field>
               <Field label="Estimated value (₹)"><input type="number" min={0} step="0.01" value={form.estimatedValue} onChange={(e) => setForm({ ...form, estimatedValue: e.target.value })} /></Field>
+              {editing !== 'new' && <Field label="Reason for the change (optional)"><input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>}
             </div>
             {actionError && <ErrorBox message={actionError} />}
             <div className="modal-actions">
@@ -125,6 +155,12 @@ export default function Inventory() {
           </form>
         </Modal>
       )}
+      {removing && (
+        <ReasonDialog title="Remove this asset?" confirmLabel="Remove asset" busy={busy} error={actionError}
+          body={<p>{removing.payload.itemName} leaves the asset register. Use this for write-offs and disposals; the reason is kept in the history.</p>}
+          onConfirm={confirmRemove} onClose={() => setRemoving(null)} />
+      )}
+      {history && <RevisionHistory ctx={ctx} table="inventory" recordId={history.id} title={history.payload.itemName ?? history.id} onClose={() => setHistory(null)} />}
     </div>
   );
 }

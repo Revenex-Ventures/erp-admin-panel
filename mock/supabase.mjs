@@ -26,15 +26,56 @@ const SESSION = {
   refresh_token: 'mock-refresh', user: USER,
 };
 
-function eqFilters(u) {
-  const f = [];
-  for (const [k, v] of u.searchParams) {
-    if (v.startsWith('eq.')) f.push([k, v.slice(3)]);
-  }
-  return f;
+// Subset of PostgREST filtering used by the panel: eq, neq, in, is.null, ilike, or(...),
+// payload->>key paths, order, limit and offset. Enough for screens; not a security model.
+const RESERVED = new Set(['select', 'order', 'limit', 'offset', 'on_conflict', 'columns']);
+function getVal(row, key) {
+  if (key.includes('->>')) { const [c, p] = key.split('->>'); return row[c]?.[p]; }
+  return row[key];
 }
-function applyFilters(rows, f) {
-  return rows.filter((r) => f.every(([k, v]) => String(r[k]) === v));
+function cond(row, key, op, val) {
+  const v = getVal(row, key);
+  if (op === 'eq') return String(v) === val;
+  if (op === 'neq') return v !== undefined && v !== null && String(v) !== val;
+  if (op === 'is') return val === 'null' ? v === undefined || v === null : v !== undefined && v !== null;
+  if (op === 'in') return val.replace(/^\(|\)$/g, '').split(',').map((x) => x.replace(/^"|"$/g, '')).includes(String(v));
+  if (op === 'ilike') {
+    const needle = val.replace(/^%|%$/g, '').toLowerCase();
+    return String(v ?? '').toLowerCase().includes(needle);
+  }
+  return true;
+}
+function eqFilters(u) { return u; }
+function applyFilters(rows, u) {
+  const params = [...u.searchParams];
+  return rows.filter((r) => params.every(([k, v]) => {
+    if (RESERVED.has(k)) return true;
+    if (k === 'or') {
+      return v.replace(/^\(|\)$/g, '').split(',').some((c) => {
+        const [col, op, ...rest] = c.split('.');
+        const val = rest.join('.');
+        return op === 'neq' ? (getVal(r, col) === undefined || getVal(r, col) === null || String(getVal(r, col)) !== val) : cond(r, col, op, val);
+      });
+    }
+    const dot = v.indexOf('.');
+    return cond(r, k, v.slice(0, dot), v.slice(dot + 1));
+  }));
+}
+function sortAndPage(rows, u) {
+  let out = rows;
+  const order = u.searchParams.get('order');
+  if (order) {
+    const [col, dir] = order.split(/\.(?=asc$|desc$)/);
+    const sign = dir === 'desc' ? -1 : 1;
+    out = [...rows].sort((a, b) => {
+      const x = getVal(a, col) ?? '', y = getVal(b, col) ?? '';
+      return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * sign;
+    });
+  }
+  const offset = Number(u.searchParams.get('offset') ?? 0) || 0;
+  const limit = u.searchParams.get('limit');
+  const page = limit ? out.slice(offset, offset + Number(limit)) : out.slice(offset);
+  return { page, total: out.length, offset };
 }
 function readBody(req) {
   return new Promise((res) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => { try { res(JSON.parse(b || '{}')); } catch { res(null); } }); });
@@ -53,8 +94,8 @@ function isoToLabel(iso) {
 
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
-  const send = (code, body) => {
-    res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' });
+  const send = (code, body, extra = {}) => {
+    res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'content-range', ...extra });
     res.end(JSON.stringify(body));
   };
   if (req.method === 'OPTIONS') return send(200, {});
@@ -66,7 +107,11 @@ const server = http.createServer(async (req, res) => {
     const table = m[1];
     const rows = (fx[table] ??= []);
     const filters = eqFilters(u);
-    if (req.method === 'GET') return send(200, applyFilters(rows, filters));
+    if (req.method === 'GET') {
+      const { page, total, offset } = sortAndPage(applyFilters(rows, filters), u);
+      const last = page.length ? offset + page.length - 1 : offset;
+      return send(200, page, { 'content-range': page.length ? `${offset}-${last}/${total}` : `*/${total}` });
+    }
     if (req.method === 'POST') {
       const body = await readBody(req);
       if (body == null) return send(400, { message: 'bad body' });
@@ -364,6 +409,185 @@ const server = http.createServer(async (req, res) => {
     if (next.capacityMode) next.capacityMode = String(next.capacityMode).toUpperCase();
     row.payload.policy = next;
     return send(200, { photoRequired: false, domicileMode: 'OPTIONAL', capacityMode: 'WARN', sectionCapacity: 0, admissionPrefix: 'ADM', ...next });
+  }
+  // ---- records, faculty, renames, totals (mirrors 202612010024_records_and_faculty.sql for screens) ----
+  const rec = u.pathname.match(/^\/rest\/v1\/rpc\/(save_expense|void_expense|expense_totals|fee_totals|receipt_totals|save_catalog_record|delete_catalog_record|save_faculty_profile|set_teacher_sections|set_teacher_archived|rename_class|rename_section)$/);
+  if (rec && req.method === 'POST') {
+    const b = (await readBody(req)) ?? {};
+    const S = 'revenex_demo', SES = 'demo_2026';
+    const bad = (m, code = '23514', status = 400) => send(status, { message: m, code });
+    const nowIso = () => new Date().toISOString();
+    const revise = (table, id, action, before, after, reason) => (fx.record_revisions ??= []).push({
+      id: fx.record_revisions.length + 1, school_id: S, session_id: SES, table_name: table, record_id: id, action, before, after, reason: reason ?? '', actor_id: 'p1', created_at: nowIso() });
+    const need = (r, what) => (String(r ?? '').trim().length < 3 ? `A reason of at least 3 characters is required to ${what}` : null);
+    const name = rec[1];
+    if (name === 'fee_totals') {
+      const rows = (fx.fee_records || []).filter((r) => r.session_id === SES);
+      return send(200, { billed: rows.reduce((t, r) => t + (r.payload.totalFee ?? 0), 0), collected: rows.reduce((t, r) => t + (r.payload.paidAmount ?? 0), 0), records: rows.length });
+    }
+    if (name === 'receipt_totals') {
+      const rows = fx.fee_payment_receipts || [];
+      return send(200, { amount: rows.reduce((t, r) => t + (r.amount ?? 0), 0), count: rows.length });
+    }
+    if (name === 'expense_totals') {
+      const rows = (fx.expenses || []).filter((e) => (e.payload.status ?? 'ACTIVE') !== 'VOID');
+      const month = istTodayIso().slice(0, 7);
+      return send(200, { month: rows.filter((e) => String(e.payload.date).startsWith(month)).reduce((t, e) => t + e.payload.amountPaise, 0),
+        session: rows.reduce((t, e) => t + e.payload.amountPaise, 0), count: rows.length, voided: (fx.expenses || []).length - rows.length });
+    }
+    if (name === 'save_expense') {
+      const p = b.p_payload ?? {};
+      if (!(Number.isInteger(p.amountPaise) && p.amountPaise > 0)) return bad('amountPaise must be a whole number above zero');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date ?? '') || p.date > istTodayIso()) return bad('Date must be a real date that is not in the future');
+      if (!['SUPPLIES', 'REPAIRS', 'UTILITIES', 'SALARY', 'TRANSPORT', 'EVENTS', 'OTHER'].includes(p.category)) return bad('Unknown expense category');
+      if (String(p.paidTo ?? '').trim().length < 2) return bad('paidTo is too short');
+      const clean = { date: p.date, category: p.category, paidTo: String(p.paidTo).trim(), amountPaise: p.amountPaise, note: String(p.note ?? '').trim() };
+      const rows = (fx.expenses ??= []);
+      if (!b.p_id) {
+        const id = 'exp_' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+        const row = { id, school_id: S, session_id: SES, payload: { ...clean, id, status: 'ACTIVE', recordedBy: 'Demo Admin', recordedAt: nowIso() } };
+        rows.push(row); revise('expenses', id, 'CREATE', null, row.payload, b.p_reason);
+        return send(200, row);
+      }
+      const row = rows.find((r) => r.id === b.p_id);
+      if (!row) return bad('Expense not found', 'P0002', 404);
+      const m = need(b.p_reason, 'change an expense'); if (m) return bad(m);
+      if (row.payload.status === 'VOID') return bad('A voided expense cannot be edited');
+      const before = { ...row.payload };
+      row.payload = { ...row.payload, ...clean, lastEditedBy: 'Demo Admin', lastEditedAt: nowIso() };
+      revise('expenses', row.id, 'UPDATE', before, row.payload, b.p_reason);
+      return send(200, row);
+    }
+    if (name === 'void_expense') {
+      const row = (fx.expenses || []).find((r) => r.id === b.p_id);
+      if (!row) return bad('Expense not found', 'P0002', 404);
+      const m = need(b.p_reason, 'void an expense'); if (m) return bad(m);
+      if (row.payload.status === 'VOID') return bad('This expense is already void');
+      const before = { ...row.payload };
+      row.payload = { ...row.payload, status: 'VOID', voidReason: String(b.p_reason).trim(), voidedBy: 'Demo Admin', voidedAt: nowIso() };
+      revise('expenses', row.id, 'VOID', before, row.payload, b.p_reason);
+      return send(200, row);
+    }
+    if (name === 'save_catalog_record' || name === 'delete_catalog_record') {
+      const table = b.p_table;
+      if (!['events', 'library_books', 'inventory', 'transport_routes'].includes(table)) return bad('Unknown record type');
+      const rows = (fx[table] ??= []);
+      if (name === 'delete_catalog_record') {
+        const m = need(b.p_reason, 'remove a record'); if (m) return bad(m);
+        const i = rows.findIndex((r) => r.id === b.p_id);
+        if (i < 0) return bad('Record not found', 'P0002', 404);
+        const pl = rows[i].payload;
+        if (table === 'library_books' && (pl.availableCopies ?? 0) < (pl.totalCopies ?? 0)) return bad('Some copies are still issued. Return them before removing the book');
+        if (table === 'transport_routes' && (pl.assignedStudents ?? 0) > 0) return bad('Students are assigned to this route. Reassign them before removing it');
+        const [gone] = rows.splice(i, 1);
+        revise(table, gone.id, 'DELETE', gone.payload, null, b.p_reason);
+        return send(200, null);
+      }
+      const p = b.p_payload ?? {};
+      const label = { events: 'title', library_books: 'title', inventory: 'itemName', transport_routes: 'routeName' }[table];
+      if (!String(p[label] ?? '').trim()) return bad(label + ' is required');
+      if (table === 'library_books' && !(p.totalCopies >= 1 && p.availableCopies >= 0 && p.availableCopies <= p.totalCopies)) return bad('Available copies cannot exceed total copies');
+      if (table === 'transport_routes' && !(p.totalCapacity >= 1 && (p.assignedStudents ?? 0) <= p.totalCapacity)) return bad('Assigned students cannot exceed the vehicle capacity');
+      if (table === 'events' && !/^\d{2} \w{3} \d{4}$/.test(p.date ?? '')) return bad('Date must look like 05 Nov 2026');
+      if (!b.p_id) {
+        const id = { events: 'evt_', library_books: 'book_', inventory: 'inv_', transport_routes: 'route_' }[table] + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+        const payload = { ...p, id, schoolId: S, ...(table === 'library_books' ? { issuedCount: 0 } : {}) };
+        rows.push({ id, school_id: S, session_id: SES, owner_id: 'p1', payload });
+        revise(table, id, 'CREATE', null, payload, b.p_reason);
+        return send(200, { id, payload });
+      }
+      const row = rows.find((r) => r.id === b.p_id);
+      if (!row) return bad('Record not found', 'P0002', 404);
+      const before = row.payload;
+      row.payload = { ...p, id: row.id, schoolId: S, ...(table === 'library_books' ? { issuedCount: before.issuedCount ?? 0 } : {}) };
+      revise(table, row.id, 'UPDATE', before, row.payload, b.p_reason);
+      return send(200, { id: row.id, payload: row.payload });
+    }
+    if (name === 'save_faculty_profile' || name === 'set_teacher_sections' || name === 'set_teacher_archived') {
+      const t = (fx.teachers || []).find((r) => r.id === b.p_id);
+      if (!t) return bad('Faculty record not found', 'P0002', 404);
+      const labels = (profileId) => (fx.section_teachers || []).filter((x) => x.profile_id === profileId).map((x) => {
+        const sec = (fx.sections || []).find((y) => y.id === x.section_id); const cls = (fx.classes || []).find((c) => c.id === sec?.class_id);
+        return `${cls?.grade ?? ''}-${sec?.division ?? ''}`;
+      });
+      const before = { ...t.payload };
+      if (name === 'save_faculty_profile') {
+        const patch = b.p_patch ?? {};
+        const allowed = ['employeeId', 'name', 'dob', 'gender', 'department', 'designation', 'qualification', 'phone', 'subjects', 'experienceYears', 'joiningDate', 'weeklyPeriods'];
+        if (Object.keys(patch).some((k) => !allowed.includes(k))) return bad('Unknown field in faculty');
+        if ('name' in patch && String(patch.name).trim().length < 3) return bad('Name must be at least 3 characters');
+        t.payload = { ...t.payload, ...patch };
+        if (patch.name) { const pr = (fx.profiles || []).find((x) => x.id === t.profile_id); if (pr) pr.name = patch.name; }
+        revise('teachers', t.id, 'UPDATE', before, t.payload, b.p_reason);
+        return send(200, t);
+      }
+      if (name === 'set_teacher_sections') {
+        if (t.payload.status === 'ARCHIVED') return bad('Restore this faculty member before assigning sections');
+        const ids = [...new Set(b.p_sections ?? [])];
+        if (ids.length > 12) return bad('At most 12 sections per teacher');
+        if (ids.some((id) => !(fx.sections || []).some((x) => x.id === id))) return bad('Section is not in this school and session');
+        fx.section_teachers = (fx.section_teachers || []).filter((x) => x.profile_id !== t.profile_id);
+        for (const id of ids) fx.section_teachers.push({ id: 'st_' + t.id + '_' + id, school_id: S, session_id: SES, section_id: id, profile_id: t.profile_id });
+        t.payload = { ...t.payload, assignedClasses: labels(t.profile_id) };
+        revise('teachers', t.id, 'ASSIGN', { assignedClasses: before.assignedClasses }, { assignedClasses: t.payload.assignedClasses }, b.p_reason);
+        return send(200, t);
+      }
+      const m = need(b.p_reason, b.p_archived ? 'archive a faculty member' : 'restore a faculty member'); if (m) return bad(m);
+      if (t.profile_id === 'p1') return bad('You cannot archive your own record');
+      if (b.p_archived) {
+        if (t.payload.status === 'ARCHIVED') return bad('Already archived');
+        const kept = (fx.section_teachers || []).filter((x) => x.profile_id === t.profile_id).map((x) => x.section_id);
+        fx.section_teachers = (fx.section_teachers || []).filter((x) => x.profile_id !== t.profile_id);
+        t.payload = { ...t.payload, status: 'ARCHIVED', archivedSections: kept, assignedClasses: [] };
+        revise('teachers', t.id, 'ARCHIVE', before, t.payload, b.p_reason);
+      } else {
+        if (t.payload.status !== 'ARCHIVED') return bad('This faculty member is not archived');
+        for (const id of t.payload.archivedSections ?? []) (fx.section_teachers ??= []).push({ id: 'st_' + t.id + '_' + id, school_id: S, session_id: SES, section_id: id, profile_id: t.profile_id });
+        const { archivedSections, ...rest } = t.payload; void archivedSections;
+        t.payload = { ...rest, status: 'ACTIVE', assignedClasses: labels(t.profile_id) };
+        revise('teachers', t.id, 'RESTORE', before, t.payload, b.p_reason);
+      }
+      return send(200, t);
+    }
+    if (name === 'rename_class' || name === 'rename_section') {
+      const isClass = name === 'rename_class';
+      const target = isClass ? (fx.classes || []).find((c) => c.id === b.p_class) : (fx.sections || []).find((x) => x.id === b.p_section);
+      if (!target) return bad(isClass ? 'Class not found' : 'Section not found', 'P0002', 404);
+      const value = String(isClass ? b.p_grade : b.p_division ?? '').trim();
+      if (isClass ? !/^[A-Za-z0-9][A-Za-z0-9 ./+-]{0,19}$/.test(value) : !/^[A-Za-z0-9]{1,3}$/.test(value)) return bad(isClass ? 'Grade must be 1 to 20 letters, digits, spaces or . / + -' : 'Division must be 1 to 3 letters or digits');
+      const next = isClass ? value : value.toUpperCase();
+      const cur = isClass ? target.grade : target.division;
+      if (cur === next) return bad('The name is unchanged');
+      if (isClass && (fx.classes || []).some((c) => c.id !== target.id && c.grade.toLowerCase() === next.toLowerCase())) return bad('Another class already has that name');
+      if (!isClass && (fx.sections || []).some((x) => x.id !== target.id && x.class_id === target.class_id && x.division.toUpperCase() === next)) return bad('This class already has that section');
+      const secIds = isClass ? (fx.sections || []).filter((x) => x.class_id === target.id).map((x) => x.id) : [target.id];
+      const cls = isClass ? target : (fx.classes || []).find((c) => c.id === target.class_id);
+      const oldGrade = cls?.grade;
+      const counts = {};
+      for (const tbl of ['students', 'fee_records', 'timetables', 'assignments', 'exams', 'study_materials']) {
+        let n = 0;
+        for (const r of fx[tbl] || []) if (secIds.includes(r.section_id)) {
+          if (isClass && 'classGrade' in r.payload) { r.payload.classGrade = next; n++; }
+          if (!isClass && 'division' in r.payload) { r.payload.division = next; n++; }
+        }
+        counts[tbl] = n;
+      }
+      let changed = 0;
+      for (const t of fx.teachers || []) {
+        const old = t.payload.assignedClasses;
+        if (!Array.isArray(old)) continue;
+        const updated = old.map((l) => {
+          for (const sid of secIds) { const sec = (fx.sections || []).find((x) => x.id === sid); const was = isClass ? `${oldGrade}-${sec.division}` : `${oldGrade}-${cur}`;
+            if (l === was) return isClass ? `${next}-${sec.division}` : `${oldGrade}-${next}`; }
+          return l;
+        });
+        if (JSON.stringify(updated) !== JSON.stringify(old)) { t.payload.assignedClasses = updated; changed++; }
+      }
+      counts.teachers = changed;
+      if (isClass) target.grade = next; else target.division = next;
+      revise(isClass ? 'classes' : 'sections', target.id, 'RENAME', isClass ? { grade: cur } : { division: cur }, { [isClass ? 'grade' : 'division']: next, updated: counts }, b.p_reason);
+      return send(200, { [isClass ? 'class' : 'section']: target.id, [isClass ? 'grade' : 'division']: next, updated: counts });
+    }
   }
   // ---- parent links ----
   if (u.pathname === '/rest/v1/rpc/link_parent_student' && req.method === 'POST') {

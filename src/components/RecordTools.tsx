@@ -62,3 +62,20 @@ export function RevisionHistory({ ctx, table, recordId, title, onClose }: { ctx:
     </Modal>
   );
 }
+
+// Shown once after an account is created or a password is reset.
+export function TempPasswordNotice({ password, onDone }: { password: string; onDone: () => void }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div>
+      <p className="muted" style={{ fontSize: 13 }}>
+        Share this temporary password with the person directly. It is shown once and cannot be recovered later; if it is lost, reset the password again.
+      </p>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '12px 0' }}>
+        <code style={{ fontSize: 16, padding: '8px 12px', background: '#f3f4f6', borderRadius: 6 }}>{password}</code>
+        <button className="btn" onClick={() => { navigator.clipboard?.writeText(password).then(() => setCopied(true)).catch(() => setCopied(false)); }}>{copied ? 'Copied' : 'Copy'}</button>
+      </div>
+      <div className="actions"><button className="btn primary" onClick={onDone}>Done</button></div>
+    </div>
+  );
+}

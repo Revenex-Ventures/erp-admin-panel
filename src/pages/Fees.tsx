@@ -2,15 +2,25 @@ import React, { useState } from 'react';
 import { useAuth } from '../auth';
 import * as api from '../api';
 import type { FeeRecord } from '../types';
-import { Card, Empty, ErrorBox, Field, Modal, Pill, Spinner, Stat, rupees, statusTone, useAsync } from '../components/ui';
+import { Card, Empty, ErrorBox, Field, Modal, Pager, Pill, Spinner, Stat, rupees, statusTone, useAsync } from '../components/ui';
+import { usePaged } from '../lib/usePaged';
+
+const PAGE = 25;
 
 export default function Fees() {
   const { profile } = useAuth();
   const ctx = { schoolId: profile!.school_id, sessionId: profile!.session_id };
-  const { data, error, loading, reload } = useAsync(() => api.listFeeRecords(ctx), [ctx.schoolId, ctx.sessionId]);
-
-  const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const list = usePaged<FeeRecord>((page, search) => api.listPage<FeeRecord>('fee_records', ctx, {
+    page, pageSize: PAGE, search, searchColumns: ['payload->>studentName'],
+    eq: statusFilter ? { 'payload->>status': statusFilter } : undefined, order: { column: 'payload->>studentName' },
+  }), [ctx.schoolId, ctx.sessionId, statusFilter], PAGE);
+  const totals = useAsync(() => api.feeTotals(), [ctx.schoolId, ctx.sessionId]);
+  const data = list.data ? list.rows : null;
+  const loading = list.loading && !list.data;
+  const error = list.data ? null : list.error;
+  const reload = () => { list.reload(); totals.reload(); };
+  const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<FeeRecord | null>(null);
   const [form, setForm] = useState({ tuition: '', exam: '', transport: '', labLibrary: '', discount: '', dueDate: '' });
   const [actionError, setActionError] = useState<string | null>(null);
@@ -19,14 +29,9 @@ export default function Fees() {
   if (loading) return <Spinner />;
   if (error || !data) return <ErrorBox message={error ?? 'Failed to load'} />;
 
-  const filtered = data.filter((f) => {
-    if (statusFilter && f.payload.status !== statusFilter) return false;
-    if (!query) return true;
-    return f.payload.studentName.toLowerCase().includes(query.toLowerCase());
-  });
-
-  const totalBilled = data.reduce((s, f) => s + (f.payload.totalFee ?? 0), 0);
-  const totalCollected = data.reduce((s, f) => s + (f.payload.paidAmount ?? 0), 0);
+  const filtered = data;
+  const totalBilled = totals.data?.billed ?? 0;
+  const totalCollected = totals.data?.collected ?? 0;
 
   async function submitEdit(e: React.FormEvent) {
     e.preventDefault();
@@ -52,6 +57,7 @@ export default function Fees() {
         tuitionFee: tuition, examFee: exam, transportFee: transport, labLibraryFee: labLibrary,
         discountScholarship: discount, totalFee, dueDate: form.dueDate || p.dueDate, status,
       });
+      setNotice('Fee structure updated.');
       setEditing(null);
       reload();
     } catch (err) {
@@ -64,9 +70,9 @@ export default function Fees() {
   return (
     <div>
       <div className="stat-grid">
-        <Stat k="Billed" v={rupees(totalBilled)} />
-        <Stat k="Collected" v={rupees(totalCollected)} />
-        <Stat k="Outstanding" v={rupees(Math.max(0, totalBilled - totalCollected))} />
+        <Stat k="Billed" v={totals.data ? rupees(totalBilled) : '…'} s={totals.data ? `${totals.data.records} fee records` : undefined} />
+        <Stat k="Collected" v={totals.data ? rupees(totalCollected) : '…'} />
+        <Stat k="Outstanding" v={totals.data ? rupees(Math.max(0, totalBilled - totalCollected)) : '…'} />
       </div>
 
       <div className="note-box">
@@ -76,15 +82,17 @@ export default function Fees() {
       </div>
 
       <div className="toolbar">
-        <Field inline label="Search"><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Student name" /></Field>
+        <Field inline label="Search"><input value={list.input} onChange={(e) => list.setInput(e.target.value)} placeholder="Student name" /></Field>
         <Field inline label="Status">
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); list.setPage(0); }}>
             <option value="">All</option><option>PENDING</option><option>PARTIAL</option><option>PAID</option>
           </select>
         </Field>
       </div>
 
-      <Card title={`Fee records (${filtered.length})`}>
+      {totals.error && <ErrorBox message={`Totals unavailable: ${totals.error}`} />}
+      {notice && <p className="hint" role="status">{notice}</p>}
+      <Card title={`Fee records (${list.total})`}>
         {filtered.length === 0 ? <Empty>No fee records match.</Empty> : (
           <table className="data stack-mobile">
             <thead><tr><th>Student</th><th>Class</th><th>Total</th><th>Paid</th><th>Due</th><th>Due date</th><th>Status</th><th /></tr></thead>
@@ -120,6 +128,7 @@ export default function Fees() {
             </tbody>
           </table>
         )}
+        {filtered.length > 0 && <Pager page={list.page} pageSize={PAGE} total={list.total} onPage={list.setPage} />}
       </Card>
 
       {editing && (

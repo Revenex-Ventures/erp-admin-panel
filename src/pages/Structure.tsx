@@ -27,6 +27,8 @@ export default function Structure() {
   const [subjectForm, setSubjectForm] = useState({ name: '' });
   const [addSlot, setAddSlot] = useState(false);
   const [editingSlotId, setEditingSlotId] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<{ kind: 'class' | 'section'; id: string; current: string; value: string; reason: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [editSubject, setEditSubject] = useState<{ id: string; name: string } | null>(null);
   const [confirm, setConfirm] = useState<{ title: string; body: string; action: () => Promise<void> } | null>(null);
   const [slotForm, setSlotForm] = useState({ sectionId: '', dayOfWeek: 'Monday', periodNumber: '1', startTime: '', endTime: '', subject: '', teacherName: '', roomNumber: '' });
@@ -62,7 +64,8 @@ export default function Structure() {
         <button className={tab === 'subjects' ? 'active' : ''} onClick={() => setTab('subjects')}>Subjects</button>
         <button className={tab === 'timetable' ? 'active' : ''} onClick={() => setTab('timetable')}>Timetable</button>
       </div>
-      <ErrorBox message={actionError} />
+      {notice && <p className="hint" role="status">{notice}</p>}
+      {!renaming && !confirm && !addClass && !addSection && !addSubject && !addSlot && !editSubject && <ErrorBox message={actionError} />}
 
       {tab === 'classes' && (
         <Card title="Classes and sections" actions={
@@ -84,11 +87,13 @@ export default function Structure() {
                         {secs.length === 0 ? <span className="muted">No sections</span> : secs.map((s) => (
                           <span key={s.id} style={{ marginRight: 10 }}>
                             {c.grade}-{s.division}{' '}
+                            <button className="btn small" aria-label={`Rename section ${c.grade}-${s.division}`} onClick={() => { setActionError(null); setRenaming({ kind: 'section', id: s.id, current: s.division, value: s.division, reason: '' }); }}>✎</button>{' '}
                             <button className="btn small danger" aria-label={`Remove section ${c.grade}-${s.division}`} onClick={() => ask(`Remove section ${c.grade}-${s.division}?`, 'Students, attendance and fees tied to this section may stop resolving to a section. Move or archive them first. This cannot be undone.', () => api.deleteSection(ctx, s.id))}>×</button>
                           </span>
                         ))}
                       </td>
                       <td className="right">
+                        <button className="btn small" onClick={() => { setActionError(null); setRenaming({ kind: 'class', id: c.id, current: c.grade, value: c.grade, reason: '' }); }}>Rename</button>{' '}
                         <button className="btn small danger" onClick={() => ask(`Remove class ${c.grade}?`, 'The class has no sections. This cannot be undone.', () => api.deleteClass(ctx, c.id))} disabled={secs.length > 0} title={secs.length > 0 ? 'Remove its sections first' : undefined}>Remove</button>
                       </td>
                     </tr>
@@ -229,6 +234,33 @@ export default function Structure() {
             <div className="actions">
               <button type="button" className="btn" onClick={() => setAddSlot(false)}>Cancel</button>
               <button type="submit" className="btn primary" disabled={busy}>{editingSlotId ? 'Save slot' : 'Add slot'}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {renaming && (
+        <Modal title={renaming.kind === 'class' ? `Rename class ${renaming.current}` : `Rename section ${renaming.current}`} onClose={() => setRenaming(null)}>
+          <ErrorBox message={actionError} />
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            const r = renaming;
+            run(async () => {
+              const res = r.kind === 'class' ? await api.renameClass(r.id, r.value.trim(), r.reason.trim()) : await api.renameSection(r.id, r.value.trim(), r.reason.trim());
+              const n = res.updated;
+              setNotice(`Renamed. Updated ${n.students ?? 0} students, ${n.fee_records ?? 0} fee records, ${n.timetables ?? 0} timetable slots and ${n.teachers ?? 0} teachers.`);
+            }, () => setRenaming(null));
+          }}>
+            <Field label={renaming.kind === 'class' ? 'New grade name' : 'New division'}>
+              <input value={renaming.value} maxLength={renaming.kind === 'class' ? 20 : 3} required onChange={(e) => setRenaming({ ...renaming, value: e.target.value })} />
+            </Field>
+            <Field label="Reason (optional, kept in the history)"><input value={renaming.reason} maxLength={500} onChange={(e) => setRenaming({ ...renaming, reason: e.target.value })} /></Field>
+            <p className="muted" style={{ fontSize: 12.5 }}>
+              The name is also shown on every student, fee record, timetable slot and teacher assignment of this {renaming.kind}. They are updated together in one step, and only those records are touched. Payment amounts do not change.
+            </p>
+            <div className="actions">
+              <button type="button" className="btn" onClick={() => setRenaming(null)}>Cancel</button>
+              <button type="submit" className="btn primary" disabled={busy || !renaming.value.trim() || renaming.value.trim() === renaming.current}>{busy ? 'Renaming…' : 'Rename'}</button>
             </div>
           </form>
         </Modal>

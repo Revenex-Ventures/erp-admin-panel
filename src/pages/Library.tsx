@@ -2,14 +2,28 @@ import React, { useState } from 'react';
 import { useAuth } from '../auth';
 import * as api from '../api';
 import type { LibraryBook } from '../types';
-import { Card, Empty, ErrorBox, Field, Modal, Pill, Spinner, useAsync } from '../components/ui';
+import { Card, Empty, ErrorBox, Field, Modal, Pager, Pill, Spinner } from '../components/ui';
+import { ReasonDialog, RevisionHistory } from '../components/RecordTools';
+import { usePaged } from '../lib/usePaged';
+
+const PAGE = 25;
 
 const CATEGORIES = ['Fiction', 'Non-Fiction', 'Reference', 'Textbook', 'Comics', 'Periodical', 'Other'];
 
 export default function Library() {
   const { profile } = useAuth();
   const ctx = { schoolId: profile!.school_id, sessionId: profile!.session_id };
-  const { data, error, loading, reload } = useAsync(() => api.listLibraryBooks(ctx), [ctx.schoolId, ctx.sessionId]);
+  const list = usePaged<LibraryBook>((page, search) => api.listPage<LibraryBook>('library_books', ctx, {
+    page, pageSize: PAGE, search, searchColumns: ['payload->>title', 'payload->>author', 'payload->>isbn'], order: { column: 'payload->>title' },
+  }), [ctx.schoolId, ctx.sessionId], PAGE);
+  const data = list.data ? list.rows : null;
+  const loading = list.loading && !list.data;
+  const error = list.data ? null : list.error;
+  const reload = list.reload;
+  const [removing, setRemoving] = useState<LibraryBook | null>(null);
+  const [history, setHistory] = useState<LibraryBook | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
 
   const [editing, setEditing] = useState<LibraryBook | 'new' | null>(null);
   const [form, setForm] = useState({ title: '', author: '', isbn: '', category: 'Fiction', totalCopies: '1', availableCopies: '1', shelfLocation: '' });
@@ -19,8 +33,7 @@ export default function Library() {
   if (loading) return <Spinner />;
   if (error || !data) return <ErrorBox message={error ?? 'Failed to load library books'} />;
 
-  const rows = [...data].sort((a, b) => (a.payload.title ?? a.id).localeCompare(b.payload.title ?? b.id));
-  const out = rows.filter((b) => (b.payload.availableCopies ?? 0) === 0).length;
+  const rows = data;
 
   function open(b: LibraryBook | 'new') {
     setEditing(b);
@@ -31,6 +44,7 @@ export default function Library() {
           category: b.payload.category ?? 'Fiction', totalCopies: String(b.payload.totalCopies ?? 1),
           availableCopies: String(b.payload.availableCopies ?? 0), shelfLocation: b.payload.shelfLocation ?? '',
         });
+    setReason('');
     setActionError(null);
   }
 
@@ -46,17 +60,28 @@ export default function Library() {
       const available = Math.max(0, Math.floor(Number(form.availableCopies)));
       if (!Number.isFinite(total) || total < 1) throw new Error('Total copies must be at least 1');
       if (!Number.isFinite(available) || available > total) throw new Error('Available copies cannot exceed total copies');
-      const id = editing === 'new' ? `book_${Date.now().toString(36)}` : editing.id;
-      await api.saveLibraryBook({
-        id, school_id: ctx.schoolId, session_id: ctx.sessionId,
-        payload: {
-          id, schoolId: ctx.schoolId, title, author: form.author.trim(), isbn: form.isbn.trim(),
-          category: form.category, totalCopies: total, availableCopies: available,
-          shelfLocation: form.shelfLocation.trim(),
-          issuedCount: editing === 'new' ? 0 : (editing.payload.issuedCount ?? 0),
-        },
-      });
+      await api.saveCatalogRecord('library_books', editing === 'new' ? null : editing.id, {
+        title, author: form.author.trim(), isbn: form.isbn.trim(), category: form.category,
+        totalCopies: total, availableCopies: available, shelfLocation: form.shelfLocation.trim(),
+      }, reason.trim());
+      setNotice(editing === 'new' ? 'Book added.' : 'Book updated.');
       setEditing(null);
+      reload();
+    } catch (err) {
+      setActionError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmRemove(why: string) {
+    if (!removing) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await api.deleteCatalogRecord('library_books', removing.id, why);
+      setNotice('Book removed. Its details are kept in the history.');
+      setRemoving(null);
       reload();
     } catch (err) {
       setActionError((err as Error).message);
@@ -68,12 +93,13 @@ export default function Library() {
   return (
     <div>
       <div className="toolbar">
-        <div className="muted" style={{ fontSize: 13 }}>
-          Library catalogue. Issue/return tracking stays in the app; removal is operator-only (the backend grants staff add and edit, not delete).
-        </div>
+        <Field inline label="Search"><input value={list.input} onChange={(e) => list.setInput(e.target.value)} placeholder="Title, author or ISBN" /></Field>
+        <div className="spacer" />
+        <span className="muted" style={{ fontSize: 13 }}>Library catalogue. Issue and return stay in the app; a book with copies still out cannot be removed.</span>
       </div>
+      {notice && <p className="hint" role="status">{notice}</p>}
 
-      <Card title={`Catalogue (${rows.length} titles, ${out} fully issued)`} actions={<button className="btn primary" onClick={() => open('new')}>Add book</button>}>
+      <Card title={`Catalogue (${list.total} titles)`} actions={<button className="btn primary" onClick={() => open('new')}>Add book</button>}>
         {rows.length === 0 ? <Empty>No books catalogued.</Empty> : (
           <table className="data stack-mobile">
             <thead><tr><th>Title</th><th>Author</th><th>Category</th><th>Shelf</th><th style={{ textAlign: 'right' }}>Available</th><th style={{ textAlign: 'right' }}>Issued total</th><th>Status</th><th className="sticky-action" /></tr></thead>
@@ -87,12 +113,13 @@ export default function Library() {
                   <td data-label="Available" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{b.payload.availableCopies ?? 0}/{b.payload.totalCopies ?? 0}</td>
                   <td data-label="Issued total" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{b.payload.issuedCount ?? 0}</td>
                   <td data-label="Status">{(b.payload.availableCopies ?? 0) === 0 ? <Pill tone="warn">ALL OUT</Pill> : <Pill tone="ok">AVAILABLE</Pill>}</td>
-                  <td className="sticky-action"><button className="btn" onClick={() => open(b)}>Edit</button></td>
+                  <td className="sticky-action"><button className="btn small" onClick={() => open(b)}>Edit</button>{' '}<button className="btn small" onClick={() => setHistory(b)}>History</button>{' '}<button className="btn small danger" onClick={() => { setActionError(null); setRemoving(b); }}>Remove</button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
+        {rows.length > 0 && <Pager page={list.page} pageSize={PAGE} total={list.total} onPage={list.setPage} />}
       </Card>
 
       {editing && (
@@ -110,6 +137,7 @@ export default function Library() {
               <Field label="Total copies"><input type="number" min={1} required value={form.totalCopies} onChange={(e) => setForm({ ...form, totalCopies: e.target.value })} /></Field>
               <Field label="Available copies"><input type="number" min={0} required value={form.availableCopies} onChange={(e) => setForm({ ...form, availableCopies: e.target.value })} /></Field>
               <Field label="Shelf location"><input maxLength={40} value={form.shelfLocation} onChange={(e) => setForm({ ...form, shelfLocation: e.target.value })} /></Field>
+              {editing !== 'new' && <Field label="Reason for the change (optional)"><input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>}
             </div>
             {actionError && <ErrorBox message={actionError} />}
             <div className="modal-actions">
@@ -119,6 +147,12 @@ export default function Library() {
           </form>
         </Modal>
       )}
+      {removing && (
+        <ReasonDialog title="Remove this book?" confirmLabel="Remove book" busy={busy} error={actionError}
+          body={<p>{removing.payload.title} is taken out of the catalogue and the app. Its details stay in the history. Not possible while copies are issued.</p>}
+          onConfirm={confirmRemove} onClose={() => setRemoving(null)} />
+      )}
+      {history && <RevisionHistory ctx={ctx} table="library_books" recordId={history.id} title={history.payload.title ?? history.id} onClose={() => setHistory(null)} />}
     </div>
   );
 }

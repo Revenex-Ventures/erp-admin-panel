@@ -140,6 +140,26 @@ begin
   from public.expenses e where e.school_id=a.school_id and e.session_id=a.session_id and coalesce(e.payload->>'status','ACTIVE')<>'VOID');
 end $$;
 
+-- Totals for the Fees and Receipts screens, computed in the database (read-only).
+create function public.fee_totals() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare a public.profiles;
+begin
+ a:=erp_private.admissions_actor();
+ return (select jsonb_build_object('billed',coalesce(sum((f.payload->>'totalFee')::bigint),0),
+  'collected',coalesce(sum((f.payload->>'paidAmount')::bigint),0),'records',count(*))
+  from public.fee_records f where f.school_id=a.school_id and f.session_id=a.session_id);
+end $$;
+
+create function public.receipt_totals() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare a public.profiles;
+begin
+ a:=erp_private.admissions_actor();
+ return (select jsonb_build_object('amount',coalesce(sum(r.amount),0),'count',count(*))
+  from public.fee_payment_receipts r where r.school_id=a.school_id and r.session_id=a.session_id);
+end $$;
+
 -- --------------------------------- 3. events, library, inventory, transport
 create function erp_private.clean_catalog(t text, p jsonb, old jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
@@ -432,11 +452,11 @@ $$;
 revoke all on function erp_private.revise(public.profiles,text,text,text,jsonb,jsonb,text), erp_private.need_reason(text,text),
  erp_private.whole_number(jsonb,text,bigint,bigint,boolean), erp_private.clean_catalog(text,jsonb,jsonb),
  erp_private.teacher_labels(public.profiles,uuid), erp_private.relabel(public.profiles,text[],text,text) from public, anon, authenticated;
-revoke all on function public.save_expense(text,jsonb,text), public.void_expense(text,text), public.expense_totals(),
+revoke all on function public.save_expense(text,jsonb,text), public.void_expense(text,text), public.expense_totals(), public.fee_totals(), public.receipt_totals(),
  public.save_catalog_record(text,text,jsonb,text), public.delete_catalog_record(text,text,text),
  public.save_faculty_profile(text,jsonb,text), public.set_teacher_sections(text,text[],text), public.set_teacher_archived(text,boolean,text),
  public.rename_class(text,text,text), public.rename_section(text,text,text) from public, anon;
-grant execute on function public.save_expense(text,jsonb,text), public.void_expense(text,text), public.expense_totals(),
+grant execute on function public.save_expense(text,jsonb,text), public.void_expense(text,text), public.expense_totals(), public.fee_totals(), public.receipt_totals(),
  public.save_catalog_record(text,text,jsonb,text), public.delete_catalog_record(text,text,text),
  public.save_faculty_profile(text,jsonb,text), public.set_teacher_sections(text,text[],text), public.set_teacher_archived(text,boolean,text),
  public.rename_class(text,text,text), public.rename_section(text,text,text) to authenticated;

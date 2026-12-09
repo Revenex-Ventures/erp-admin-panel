@@ -872,6 +872,8 @@ export interface PageQuery {
   search?: string;
   searchColumns?: string[];           // e.g. ['payload->>studentName']; fixed in code, never user input
   eq?: Record<string, string | boolean>;
+  // Rows whose column differs from the value, including rows where it is not set at all.
+  notEq?: Record<string, string>;
   order?: { column: string; ascending?: boolean };
 }
 export interface Page<T> { rows: T[]; total: number; }
@@ -884,6 +886,7 @@ export function cleanSearch(text: string): string {
 export async function listPage<T>(table: string, ctx: Ctx, q: PageQuery): Promise<Page<T>> {
   let req = supabase.from(table).select('*', { count: 'exact' }).eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId);
   for (const [k, v] of Object.entries(q.eq ?? {})) req = req.eq(k, v);
+  for (const [k, v] of Object.entries(q.notEq ?? {})) req = req.or(`${k}.is.null,${k}.neq.${v}`);
   const term = cleanSearch(q.search ?? '');
   if (term && q.searchColumns?.length) req = req.or(q.searchColumns.map((c) => `${c}.ilike.%${term}%`).join(','));
   if (q.order) req = req.order(q.order.column, { ascending: q.order.ascending ?? true });
@@ -954,4 +957,42 @@ export async function renameSection(sectionId: string, division: string, reason 
   const { data, error } = await supabase.rpc('rename_section', { p_section: sectionId, p_division: division, p_reason: reason });
   if (error) throw new Error(error.message);
   return data as RenameResult;
+}
+
+export async function expenseTotals(): Promise<{ month: number; session: number; count: number; voided: number }> {
+  const { data, error } = await supabase.rpc('expense_totals');
+  if (error) throw new Error(error.message);
+  return data as { month: number; session: number; count: number; voided: number };
+}
+
+export async function feeTotals(): Promise<{ billed: number; collected: number; records: number }> {
+  const { data, error } = await supabase.rpc('fee_totals');
+  if (error) throw new Error(error.message);
+  return data as { billed: number; collected: number; records: number };
+}
+
+export async function receiptTotals(): Promise<{ amount: number; count: number }> {
+  const { data, error } = await supabase.rpc('receipt_totals');
+  if (error) throw new Error(error.message);
+  return data as { amount: number; count: number };
+}
+
+// Rows by id for the one page being shown (joins done in two small queries, never a whole table).
+export async function listRazorpayOrdersByIds(ctx: Ctx, ids: string[]): Promise<RazorpayOrder[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await scoped('razorpay_orders', ctx).in('id', ids);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as RazorpayOrder[];
+}
+export async function listFeeRecordsByIds(ctx: Ctx, ids: string[]): Promise<FeeRecord[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await scoped('fee_records', ctx).in('id', ids);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as FeeRecord[];
+}
+export async function listProfilesByIds(ctx: Ctx, ids: string[]): Promise<Profile[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await scoped('profiles', ctx).in('id', ids);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Profile[];
 }
