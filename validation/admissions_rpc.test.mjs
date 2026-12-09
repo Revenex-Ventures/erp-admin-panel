@@ -97,10 +97,13 @@ await db.query(`insert into public.school_profile(school_id,payload) values ($1,
 await rejectsWith(submit(app1.id, 2), '23514', 'policy: photo and domicile are enforced when the school requires them');
 // attach a photo through the RPC
 const fid = '44444444-aaaa-bbbb-cccc-000000000001';
-await db.query(`insert into public.file_metadata(id,school_id,session_id,owner_id,object_path,name,mime_type,size_bytes) values ($1,$2,$3,$4,$5,'photo.jpg','image/jpeg',500)`, [fid, SCHOOL, SESSION, ADMIN, `${SCHOOL}/${SESSION}/${ADMIN}/${fid}`]);
+await db.query(`insert into public.file_metadata(id,school_id,session_id,owner_id,object_path,name,mime_type,size_bytes,inspected_at) values ($1,$2,$3,$4,$5,'photo.jpg','image/jpeg',500,now())`, [fid, SCHOOL, SESSION, ADMIN, `${SCHOOL}/${SESSION}/${ADMIN}/${fid}`]);
 const xfid = '55555555-aaaa-bbbb-cccc-000000000001';
-await db.query(`insert into public.file_metadata(id,school_id,session_id,owner_id,object_path,name,mime_type,size_bytes) values ($1,'sch_x','ses_x',$2,$3,'x.jpg','image/jpeg',500)`, [xfid, X_ADMIN, `sch_x/ses_x/${X_ADMIN}/${xfid}`]);
+await db.query(`insert into public.file_metadata(id,school_id,session_id,owner_id,object_path,name,mime_type,size_bytes,inspected_at) values ($1,'sch_x','ses_x',$2,$3,'x.jpg','image/jpeg',500,now())`, [xfid, X_ADMIN, `sch_x/ses_x/${X_ADMIN}/${xfid}`]);
 await rejectsWith(call(ADMIN, `select public.attach_admission_document($1,$2,'PHOTO')`, [app1.id, xfid]), '23514', "another school's file cannot be attached");
+const rawId = '66666666-aaaa-bbbb-cccc-000000000001';
+await db.query(`insert into public.file_metadata(id,school_id,session_id,owner_id,object_path,name,mime_type,size_bytes) values ($1,$2,$3,$4,$5,'raw.pdf','application/pdf',500)`, [rawId, SCHOOL, SESSION, ADMIN, `${SCHOOL}/${SESSION}/${ADMIN}/${rawId}`]);
+await rejectsWith(call(ADMIN, `select public.attach_admission_document($1,$2,'OTHER')`, [app1.id, rawId]), '23514', 'an upload that has not passed the format check cannot be attached');
 await rejectsWith(call(ADMIN, `select public.attach_admission_document($1,$2,'SELFIE')`, [app1.id, fid]), '23514', 'unknown document category is rejected');
 const doc = (await call(ADMIN, `select public.attach_admission_document($1,$2,'PHOTO') as r`, [app1.id, fid])).r;
 check(doc.category === 'PHOTO', 'photo attached');

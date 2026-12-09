@@ -495,8 +495,11 @@ begin
  select * into app from public.admission_applications where id=p_application and school_id=a.school_id and session_id=a.session_id for update;
  if not found then raise exception 'Application not found' using errcode='P0002'; end if;
  if app.status in ('REJECTED','ENROLLED') then raise exception 'Documents cannot be changed on a closed application' using errcode='23514'; end if;
- if not exists(select 1 from public.file_metadata f where f.id=p_file and f.school_id=a.school_id and f.session_id=a.session_id) then
-  raise exception 'File not found in this school' using errcode='23514'; end if;
+ -- inspected_at is set only by the inspect-document function (Android migration 24),
+ -- so an unverified upload cannot be attached.
+ if not exists(select 1 from public.file_metadata f where f.id=p_file and f.school_id=a.school_id and f.session_id=a.session_id
+                and f.inspected_at is not null) then
+  raise exception 'File not found in this school, or it has not passed the format check' using errcode='23514'; end if;
  insert into public.admission_documents(school_id,session_id,application_id,file_id,category,created_by)
  values (a.school_id,a.session_id,app.id,p_file,p_category,a.id) returning * into doc;
  return to_jsonb(doc);

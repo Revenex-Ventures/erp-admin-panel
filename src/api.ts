@@ -784,6 +784,16 @@ export async function deleteDraftAdmission(id: string, expectedVersion: number):
   if (error) throw error;
 }
 
+// The shared project's inspect-document function (owned by the Android repo) checks
+// that the stored bytes really are the declared PDF/PNG/JPEG/DOCX and records the
+// digest. It is a format check, not malware scanning. The Android app calls it after
+// every upload, so the panel does too.
+export async function inspectDocument(fileId: string): Promise<void> {
+  const { data, error } = await supabase.functions.invoke('inspect-document', { body: { file_id: fileId } });
+  if (error) throw new Error('The file could not be verified. Upload it again.');
+  if ((data as { inspection?: string } | null)?.inspection !== 'FORMAT_ONLY') throw new Error('The file did not pass the format check.');
+}
+
 export function validateDocumentFile(file: File, category: AdmissionDocCategory): string | null {
   if (!DOCUMENT_TYPES[file.type]) return 'Use a PDF, JPEG, PNG or DOCX file.';
   if (file.size <= 0) return 'The file is empty.';
@@ -810,6 +820,13 @@ export async function uploadAdmissionDocument(
   if (uploadError) {
     await supabase.from('file_metadata').delete().eq('id', fileId);
     throw uploadError;
+  }
+  try {
+    await inspectDocument(fileId);
+  } catch (inspectError) {
+    await supabase.storage.from(DOCUMENT_BUCKET).remove([objectPath]);
+    await supabase.from('file_metadata').delete().eq('id', fileId);
+    throw inspectError;
   }
   const { data, error } = await supabase.rpc('attach_admission_document', { p_application: applicationId, p_file: fileId, p_category: category });
   if (error) {
@@ -857,6 +874,13 @@ export async function uploadDocument(ctx: Ctx, ownerId: string, file: File): Pro
   if (uploadError) {
     await supabase.from('file_metadata').delete().eq('id', fileId);
     throw uploadError;
+  }
+  try {
+    await inspectDocument(fileId);
+  } catch (inspectError) {
+    await supabase.storage.from(DOCUMENT_BUCKET).remove([objectPath]);
+    await supabase.from('file_metadata').delete().eq('id', fileId);
+    throw inspectError;
   }
 }
 

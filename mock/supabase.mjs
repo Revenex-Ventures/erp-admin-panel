@@ -180,6 +180,7 @@ const server = http.createServer(async (req, res) => {
         tuitionFee: total, examFee: 0, transportFee: 0, labLibraryFee: 0, discountScholarship: 0, totalFee: total, paidAmount: 0, status: 'PENDING', dueDate: '30 Nov 2026' } });
     return send(200, null);
   }
+  if (u.pathname === '/functions/v1/inspect-document' && req.method === 'POST') return send(200, { inspection: 'FORMAT_ONLY' });
   if (u.pathname === '/functions/v1/admin-accounts' && req.method === 'POST') {
     // STUB: emulates the un-deployed edge function's wire contract so the Accounts UI can be
     // exercised locally. Does NOT create real auth users. Marked clearly in reports.
