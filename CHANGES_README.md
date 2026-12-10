@@ -118,3 +118,7 @@ git diff --stat main..HEAD
 ```
 
 Nothing is pushed. Decide after review whether to push, change, or continue with the remaining Phase 5 items and Phase 6.
+
+## Uncommitted working-tree changes (saved 2026-12-10)
+- `.gitignore`: ignores `.local/` (embedded Postgres data, PostgREST binary, stored files for the local real-database stack).
+- `package.json` / `package-lock.json`: new dev dependencies `@playwright/test` ^1.65.2 and `@axe-core/playwright` ^4.14.1 (browser and accessibility tests), `jsonwebtoken` ^9.0.3 (signing test JWTs) and `ws` ^8.23.1 (WebSocket support for the local stack).
