@@ -41,6 +41,7 @@ export default function Calendar() {
   const [history, setHistory] = useState<SchoolEvent | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [reason, setReason] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
 
   if (loading) return <Spinner />;
@@ -58,6 +59,7 @@ export default function Calendar() {
 
   function open(ev: SchoolEvent | 'new') {
     setEditing(ev);
+    setReason('');
     setForm(ev === 'new'
       ? { title: '', description: '', date: '', time: '', location: '', category: 'ACADEMIC', organizer: profile!.name }
       : {
@@ -80,7 +82,7 @@ export default function Calendar() {
       await api.saveCatalogRecord('events', editing === 'new' ? null : editing.id, {
         title, description: form.description.trim(), date: toStorageDate(form.date), time: form.time.trim(),
         location: form.location.trim(), category: form.category, organizer: form.organizer.trim(),
-      });
+      }, reason.trim());
       setNotice(editing === 'new' ? 'Event added.' : 'Event updated.');
       setEditing(null);
       reload();
@@ -161,6 +163,7 @@ export default function Calendar() {
               <Field label="Organiser"><input maxLength={80} value={form.organizer} onChange={(e) => setForm({ ...form, organizer: e.target.value })} /></Field>
               <Field label="Description"><input maxLength={300} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
             </div>
+            {editing !== 'new' && <Field label="Reason for the change (optional)"><input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>}
             {actionError && <ErrorBox message={actionError} />}
             <div className="modal-actions">
               <button type="button" className="btn" onClick={() => setEditing(null)}>Cancel</button>

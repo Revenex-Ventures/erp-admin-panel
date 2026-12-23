@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { useAuth } from '../auth';
 import * as api from '../api';
+import TransportAllocations from '../components/TransportAllocations';
+import TransportFleet from '../components/TransportFleet';
+import RouteCrewDialog from '../components/RouteCrewDialog';
 import type { TransportRoute } from '../types';
 import { Card, Empty, ErrorBox, Field, Modal, Pager, Spinner, rupees } from '../components/ui';
 import { ReasonDialog, RevisionHistory } from '../components/RecordTools';
@@ -19,6 +22,8 @@ export default function Transport() {
   const [editing, setEditing] = useState<TransportRoute | 'new' | null>(null);
   const [form, setForm] = useState(blank);
   const [reason, setReason] = useState('');
+  const [allocationRoute, setAllocationRoute] = useState<TransportRoute | null>(null);
+  const [crewRoute, setCrewRoute] = useState<TransportRoute | null>(null);
   const [removing, setRemoving] = useState<TransportRoute | null>(null);
   const [history, setHistory] = useState<TransportRoute | null>(null);
   const [busy, setBusy] = useState(false);
@@ -76,7 +81,7 @@ export default function Transport() {
         <div className="spacer" />
         <button className="btn primary" onClick={() => open('new')}>Add route</button>
       </div>
-      <p className="muted" style={{ fontSize: 13 }}>Bus routes and driver details, shown in the app. Seat counts are entered here; assigning individual students to a route is not part of the app yet.</p>
+      <p className="muted" style={{ fontSize: 13 }}>Manage routes, reserved seats and individual student allocations.</p>
       {notice && <p className="hint" role="status">{notice}</p>}
       {!editing && !removing && <ErrorBox message={actionError ?? list.error} />}
 
@@ -96,6 +101,8 @@ export default function Transport() {
                     <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{r.payload.assignedStudents ?? 0}/{r.payload.totalCapacity ?? '-'}</td>
                     <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{r.payload.monthlyFare != null ? rupees(r.payload.monthlyFare) : '-'}</td>
                     <td className="right">
+                      <button className="btn small" onClick={() => setCrewRoute(r)}>Crew</button>{' '}
+                      <button className="btn small" onClick={() => setAllocationRoute(r)}>Students</button>{' '}
                       <button className="btn small" onClick={() => open(r)}>Edit</button>{' '}
                       <button className="btn small" onClick={() => setHistory(r)}>History</button>{' '}
                       <button className="btn small danger" onClick={() => { setActionError(null); setRemoving(r); }}>Remove</button>
@@ -109,6 +116,10 @@ export default function Transport() {
         )}
       </Card>
 
+      <TransportFleet ctx={ctx} onChange={list.reload} />
+
+      {crewRoute && <RouteCrewDialog key={crewRoute.id} route={crewRoute} ctx={ctx} onClose={() => setCrewRoute(null)} onChange={list.reload} />}
+      {allocationRoute && <TransportAllocations key={allocationRoute.id} route={allocationRoute} ctx={ctx} onClose={() => setAllocationRoute(null)} onChange={list.reload} />}
       {editing && (
         <Modal title={editing === 'new' ? 'Add route' : `Edit route ${editing.payload.routeNumber ?? ''}`} onClose={() => setEditing(null)} wide>
           <form onSubmit={save}>

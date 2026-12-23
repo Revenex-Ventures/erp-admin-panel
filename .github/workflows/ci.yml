@@ -22,8 +22,14 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm test
+      - run: node --test validation/push_navigation.test.mjs
       - name: Edge Function tests (no database)
-        run: node --test supabase/functions/admin-accounts/core.test.mjs
+        run: node --test supabase/functions/admin-accounts/core.test.mjs supabase/functions/login-id/core.test.mjs supabase/functions/push-dispatch/core.test.mjs supabase/functions/push-dispatch/config.test.mjs supabase/functions/auth-email/core.test.mjs supabase/functions/payment-refunds/core.test.mjs supabase/functions/_shared/http.test.mjs supabase/functions/_shared/cors.test.mjs
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type check all canonical Edge Function hosts
+        run: deno check supabase/functions/admin-accounts/index.ts supabase/functions/login-id/index.ts supabase/functions/push-dispatch/index.ts supabase/functions/auth-email/index.ts supabase/functions/payment-refunds/index.ts
 
   database:
     name: Migrations, RLS, workflows (PGlite)
@@ -42,6 +48,7 @@ jobs:
           if [ -z "$TOKEN" ] || [ -z "$REPO" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::warning::Database suites NOT RUN: ANDROID_REPO_TOKEN or ANDROID_REPO is not set."
+            exit 2
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
@@ -60,6 +67,9 @@ jobs:
       - name: Install the Android test dependencies (PGlite)
         if: steps.cfg.outputs.configured == 'true'
         working-directory: android/supabase/tests
+        run: npm ci
+      - name: Install Admin database harness dependencies
+        if: steps.cfg.outputs.configured == 'true'
         run: npm ci
       - name: Run all database suites
         if: steps.cfg.outputs.configured == 'true'

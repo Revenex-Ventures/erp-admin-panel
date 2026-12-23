@@ -15,13 +15,7 @@ function labelToIso(label: string): string {
 export default function Reports() {
   const { profile } = useAuth();
   const ctx = { schoolId: profile!.school_id, sessionId: profile!.session_id };
-  const { data, error, loading } = useAsync(async () => {
-    const [attendance, marks, fees, students, sections, classes, exams, assignments] = await Promise.all([
-      api.listAttendance(ctx), api.listMarks(ctx), api.listFeeRecords(ctx), api.listStudents(ctx),
-      api.listSections(ctx), api.listClasses(ctx), api.listExams(ctx), api.listAssignments(ctx),
-    ]);
-    return { attendance, marks, fees, students, sections, classes, exams, assignments };
-  }, [ctx.schoolId, ctx.sessionId]);
+  const { data, error, loading } = useAsync(() => api.loadReportData(ctx), [ctx.schoolId, ctx.sessionId]);
 
   const [tab, setTab] = useState<'attendance' | 'academics' | 'fees'>('attendance');
   const [sectionId, setSectionId] = useState('');

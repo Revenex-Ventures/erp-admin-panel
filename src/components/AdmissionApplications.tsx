@@ -331,7 +331,7 @@ function ApplicationDetail({ app, ctx, userId, sections, parents, busy, error, n
           <Field label="Remark (required to reject)"><input value={remark} maxLength={1000} onChange={(e) => setRemark(e.target.value)} /></Field>
           {app.status !== 'APPROVED' && (
             <Field label="Section to allocate on approval (optional)">
-              <select value={section} onChange={(e) => setSection(e.target.value)}>
+              <select value={section} disabled={busy} onChange={(e) => setSection(e.target.value)}>
                 <option value="">Decide later</option>
                 {eligible.map((s) => <option key={s.id} value={s.id}>{className(s.class_id)}-{s.division}</option>)}
               </select>
@@ -381,6 +381,8 @@ function ApplicationDetail({ app, ctx, userId, sections, parents, busy, error, n
         </>
       )}
 
+      {app.status === 'ENROLLED' && app.student_id && <GuardianAccess app={app} ctx={ctx} parents={parents} />}
+
       <div className="actions">
         {app.status === 'DRAFT' && <button className="btn danger" disabled={busy} onClick={() => setConfirm('delete')}>Delete draft</button>}
         {(app.status === 'DRAFT' || app.status === 'SUBMITTED') && <button className="btn" disabled={busy} onClick={onEdit}>Edit</button>}
@@ -407,5 +409,122 @@ function ApplicationDetail({ app, ctx, userId, sections, parents, busy, error, n
         </Modal>
       )}
     </Modal>
+  );
+}
+
+function GuardianAccess({ app, ctx, parents }: { app: AdmissionApplication; ctx: api.Ctx; parents: Profile[] }) {
+  const studentId = app.student_id as string;
+  const links = useAsync(() => api.listStudentParentLinks(ctx, studentId), [studentId, app.version]);
+  const [mode, setMode] = useState<'link' | 'invite' | null>(null);
+  const [parentId, setParentId] = useState('');
+  const [name, setName] = useState(app.guardians[0]?.name ?? '');
+  const [email, setEmail] = useState(app.guardians.find((g) => g.email)?.email ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const parentById = useMemo(() => new Map(parents.map((p) => [p.id, p])), [parents]);
+  const linkedIds = new Set((links.data ?? []).map((l) => l.parent_id));
+  const availableParents = parents.filter((p) => !p.deactivated_at && !linkedIds.has(p.id));
+  const emailMatch = parents.find((p) => p.email.toLowerCase() === email.trim().toLowerCase());
+  const canInvite = name.trim().length >= 3 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && !emailMatch;
+
+  async function link() {
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      const r = await api.linkParentStudent(parentId, studentId);
+      setNotice(r.created ? 'Parent linked to this student. They see the student after their next sign-in.' : 'That parent was already linked.');
+      setMode(null); setParentId('');
+      links.reload();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally { setBusy(false); }
+  }
+
+  async function invite() {
+    if (emailMatch) {
+      setError(`An account with this email already exists (${emailMatch.name}). Link it instead, or manage it in Accounts.`);
+      return;
+    }
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      const r = await api.adminCreateAccount({ action: 'create', role: 'PARENT', name: name.trim(), email: email.trim(), studentId }, 'invite');
+      if (!r.ok) { setError(r.error ?? 'Could not create the guardian login.'); return; }
+      setNotice(r.invited === false
+        ? 'Guardian account created and linked. Email delivery could not be confirmed — use Resend invitation in Accounts.'
+        : 'Guardian invited and linked. They will receive an email to set their password, then see this student after signing in.');
+      setMode(null);
+      links.reload();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <div>
+      <h4>Guardian login</h4>
+      <p className="muted" style={{ fontSize: 13 }}>
+        Link an existing parent login or invite one new guardian for this student. Linking or inviting creates one account and one link; it does not send the student's other data.
+      </p>
+      {error && <ErrorBox message={error} />}
+      {notice && <p className="hint" role="status">{notice}</p>}
+      {links.loading ? <Spinner /> : links.error ? <ErrorBox message={links.error} /> : (
+        (links.data ?? []).length === 0 ? <p className="muted">No parent login is linked to this student yet.</p> : (
+          <ul style={{ margin: '4px 0 8px', paddingLeft: 18 }}>
+            {(links.data ?? []).map((l) => {
+              const p = parentById.get(l.parent_id);
+              return (
+                <li key={l.id}>
+                  {p ? `${p.name} (${p.email})` : l.parent_id}
+                  {p?.deactivated_at ? ' — deactivated; reactivate in Accounts to restore access' : ''}
+                </li>
+              );
+            })}
+          </ul>
+        )
+      )}
+      {!mode && (
+        <div className="actions" style={{ justifyContent: 'flex-start' }}>
+          <button className="btn" disabled={busy} onClick={() => { setMode('link'); setError(null); setNotice(null); }}>Link existing parent</button>
+          <button className="btn primary" disabled={busy} onClick={() => { setMode('invite'); setError(null); setNotice(null); }}>Invite new guardian</button>
+        </div>
+      )}
+      {mode === 'link' && (
+        <div>
+          {availableParents.length === 0 ? (
+            <p className="muted">No unlinked active parent accounts in this school. Invite a new guardian instead.</p>
+          ) : (
+            <Field label="Parent account (required)">
+              <select value={parentId} disabled={busy} onChange={(e) => setParentId(e.target.value)}>
+                <option value="">Choose a parent</option>
+                {availableParents.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.email})</option>)}
+              </select>
+            </Field>
+          )}
+          <div className="actions" style={{ justifyContent: 'flex-start' }}>
+            <button className="btn" disabled={busy} onClick={() => { setMode(null); setParentId(''); setError(null); }}>Cancel</button>
+            <button className="btn primary" disabled={busy || !parentId} onClick={() => void link()}>{busy ? 'Linking…' : 'Link parent'}</button>
+          </div>
+        </div>
+      )}
+      {mode === 'invite' && (
+        <div>
+          <div className="grid-2">
+            <Field label="Guardian name (required)"><input value={name} maxLength={120} disabled={busy} onChange={(e) => setName(e.target.value)} /></Field>
+            <Field label="Guardian email (required)"><input type="email" value={email} maxLength={160} disabled={busy} onChange={(e) => setEmail(e.target.value)} /></Field>
+          </div>
+          {emailMatch && (
+            <div className="hint" role="alert">
+              An account with this email already exists ({emailMatch.name}{emailMatch.deactivated_at ? ', deactivated' : ''}). Use Link existing parent, or manage the account in Accounts.
+            </div>
+          )}
+          <p className="muted" style={{ fontSize: 12 }}>One invitation is sent to this address. The guardian sets their own password and is linked to this student only.</p>
+          <div className="actions" style={{ justifyContent: 'flex-start' }}>
+            <button className="btn" disabled={busy} onClick={() => { setMode(null); setError(null); }}>Cancel</button>
+            <button className="btn primary" disabled={busy || !canInvite} onClick={() => void invite()}>{busy ? 'Sending…' : 'Send invitation'}</button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

@@ -1,16 +1,80 @@
+import { reportRows } from './lib/reportRows';
 import { supabase } from './supabase';
 import type { Expense, ExpensePayload, RecordRevision, TeacherPayload, PtaMember, PtaMeeting, SchoolPolicy, SchoolProfile,
   AdmissionAllocation, AdmissionApplication, AdmissionDocCategory, AdmissionDocument, AdmissionDuplicate, AdmissionEvent, AdmissionPayload,
   AdminAccountResult, Assignment, AttendanceRow, AttendanceStatus, AuditLog, CreateAccountInput, ErpNotification, Exam,
   FeeReceipt, FeeRecord, FileMeta, InventoryAsset, Klass, LeaveRequest, LibraryBook, MarkRow, Notice,
-  NoticeAudience, NoticeCategory, ParentStudentLink, Profile, RazorpayOrder, School, SchoolEvent, Section, SectionTeacher,
-  Student, StudyMaterial, Subject, Teacher, Timetable, TransportRoute,
+  NoticeAudience, NoticeCategory, ParentStudentLink, Profile, RazorpayOrder, School, SchoolEvent, SchoolOnboardingInput,
+  SchoolOnboardingRequest, SchoolOnboardingResult, Section, SectionTeacher,
+  Student, StudyMaterial, Subject, Teacher, Timetable, TransportAllocation, TransportPayload, TransportRoute,
+  TransportRouteCrew, TransportStaff, TransportStaffPayload, TransportVehicle, TransportVehiclePayload,
 } from './types';
 
 // Every query is scoped by RLS to the caller's school/session; the filters below
 // mirror that scoping so results stay predictable and cheap.
 
 export interface Ctx { schoolId: string; sessionId: string; }
+
+export type RefundStatus = 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'SUBMITTING' | 'PENDING' | 'PROCESSED' | 'FAILED';
+export interface FeeRefund {
+  id: string;
+  amount: number;
+  reason: string;
+  status: RefundStatus;
+  requested_by: string;
+  approved_by: string | null;
+  created_at: string;
+}
+
+export async function listReceiptRefunds(ctx: Ctx, receiptId: string, page: number, pageSize: number): Promise<FeeRefund[]> {
+  const { data, error } = await scoped('fee_refunds', ctx).eq('receipt_id', receiptId)
+    .order('created_at', { ascending: false }).order('id', { ascending: false })
+    .range(page * pageSize, (page + 1) * pageSize - 1);
+  if (error) throw error;
+  return (data ?? []) as FeeRefund[];
+}
+
+export async function requestFeeRefund(receiptId: string, amount: number, reason: string, requestId: string) {
+  const { error } = await supabase.rpc('request_fee_refund', {
+    p_receipt_id: receiptId, p_amount: amount, p_reason: reason, p_request_id: requestId,
+  });
+  if (error) throw error;
+}
+
+export async function reviewFeeRefund(refundId: string, approve: boolean) {
+  const { error } = await supabase.rpc('review_fee_refund', { p_refund_id: refundId, p_approve: approve });
+  if (error) throw error;
+}
+
+export async function runFeeRefund(refundId: string, action: 'execute' | 'status') {
+  const { data, error } = await supabase.functions.invoke('payment-refunds', {
+    body: { reference: refundId, action },
+  });
+  if (error) {
+    const response = 'context' in error ? error.context : null;
+    const details = response instanceof Response ? await response.json().catch(() => null) : null;
+    throw new Error(details?.error ?? error.message);
+  }
+  if (data?.reference !== refundId || typeof data?.status !== 'string') {
+    throw new Error('The refund outcome could not be confirmed. Refresh the existing reference.');
+  }
+}
+
+export interface PaymentException {
+  reference: string;
+  fee_id: string;
+  status: string;
+  amount: number;
+  created_at: string;
+  issue: 'PAID_WITHOUT_RECEIPT' | 'UNBOUND_PROVIDER_ORDER' | 'PROVIDER_STATUS_REQUIRED';
+}
+
+export async function paymentExceptions(limit: number): Promise<PaymentException[]> {
+  const { data, error } = await supabase.rpc('payment_reconciliation_report', { p_limit: limit });
+  if (error) throw error;
+  if (!Array.isArray(data)) throw new Error('The reconciliation report was unavailable.');
+  return data as PaymentException[];
+}
 
 function scoped(table: string, ctx: Ctx) {
   return supabase.from(table).select('*').eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId);
@@ -463,9 +527,16 @@ export async function clearOfflinePayment(receiptId: string, outcome: 'CLEARED' 
 // {message} on error, {user_id, temporary_password} on success).
 
 interface FnResponse {
+  authority?: AdminAccountResult['authority'];
+  cases?: AdminAccountResult['cases'];
+  state?: AdminAccountResult['state'];
   message?: string;
   user_id?: string;
   temporary_password?: string;
+  removed_factors?: number;
+  invited?: boolean;
+  loginId?: string;
+  login_id?: string;
   accounts?: unknown[];
 }
 
@@ -484,17 +555,18 @@ async function callAdminAccounts(body: Record<string, unknown>): Promise<AdminAc
     return { ok: false, error: message };
   }
   const parsed = (data ?? null) as FnResponse | null;
-  return { ok: true, userId: parsed?.user_id, temporaryPassword: parsed?.temporary_password };
+  return { ok: true, userId: parsed?.user_id, temporaryPassword: parsed?.temporary_password, removedFactors: parsed?.removed_factors, invited: parsed?.invited, loginId: parsed?.login_id,
+    authority: parsed?.authority, cases: parsed?.cases, state: parsed?.state };
 }
 
-export function adminCreateAccount(input: CreateAccountInput) {
+export function adminCreateAccount(input: CreateAccountInput, method: 'create' | 'invite' = 'create') {
   const body: Record<string, unknown> = {
-    action: 'create',
+    action: method,
     role: input.role,
     name: input.name,
     email: input.email,
   };
-  if (input.password) body.password = input.password;
+  if (method === 'create' && input.password) body.password = input.password;
   if (input.role === 'PARENT' && input.studentId) body.student_ids = [input.studentId];
   if (input.role === 'STUDENT' && input.studentId) body.student_id = input.studentId;
   if (input.role === 'TEACHER' || input.role === 'CLASS_TEACHER') {
@@ -509,7 +581,16 @@ export function adminCreateAccount(input: CreateAccountInput) {
   }
   return callAdminAccounts(body);
 }
+export function adminResendInvitation(userId: string) { return callAdminAccounts({ action: 'resend_invitation', user_id: userId }); }
 export function adminResetPassword(userId: string) { return callAdminAccounts({ action: 'reset_password', user_id: userId }); }
+export function listPrincipalRecoveryCases() { return callAdminAccounts({ action: 'recovery_list' }); }
+export function startPrincipalRecovery(userId: string, evidenceRef: string) {
+  return callAdminAccounts({ action: 'recovery_start', user_id: userId, evidence_ref: evidenceRef, attested: true });
+}
+export function decidePrincipalRecovery(caseId: string, approve: boolean) {
+  return callAdminAccounts({ action: approve ? 'recovery_approve' : 'recovery_reject', case_id: caseId, ...(approve ? { attested: true } : {}) });
+}
+export function adminResetMfa(userId: string) { return callAdminAccounts({ action: 'reset_mfa', user_id: userId }); }
 export function adminSetActive(userId: string, active: boolean) { return callAdminAccounts({ action: 'set_active', user_id: userId, active }); }
 
 export async function listEvents(ctx: Ctx): Promise<SchoolEvent[]> {
@@ -561,6 +642,31 @@ export async function listFileMetadata(ctx: Ctx): Promise<FileMeta[]> {
 
 export async function listParentLinks(ctx: Ctx): Promise<ParentStudentLink[]> {
   const { data, error } = await scoped('parent_student_links', ctx).order('id').limit(1000);
+  if (error) throw error;
+  return (data ?? []) as ParentStudentLink[];
+}
+
+// ---- proposed operator-reviewed school onboarding ----
+// RLS limits reads to the caller's own request; the review/activation steps are
+// service-only operator actions (scripts/provision-school.mjs), never client calls.
+export async function mySchoolOnboardingRequest(): Promise<SchoolOnboardingRequest | null> {
+  const { data, error } = await supabase.from('school_onboarding_requests').select('*').limit(1);
+  if (error) throw error;
+  return (data?.[0] as SchoolOnboardingRequest | undefined) ?? null;
+}
+
+export async function submitSchoolOnboarding(input: SchoolOnboardingInput): Promise<SchoolOnboardingResult> {
+  const { data, error } = await supabase.rpc('submit_school_onboarding', {
+    p_school_id: input.schoolId, p_school_name: input.schoolName,
+    p_session_id: input.sessionId, p_session_name: input.sessionName,
+    p_principal_name: input.principalName, p_ownership_evidence: input.ownershipEvidence,
+  });
+  if (error) throw error;
+  return data as SchoolOnboardingResult;
+}
+
+export async function listStudentParentLinks(ctx: Ctx, studentId: string): Promise<ParentStudentLink[]> {
+  const { data, error } = await scoped('parent_student_links', ctx).eq('student_id', studentId).order('id').limit(50);
   if (error) throw error;
   return (data ?? []) as ParentStudentLink[];
 }
@@ -665,7 +771,7 @@ export async function removePtaMeeting(ctx: Ctx, id: string) {
 
 // ---- admissions workflow (supabase/migrations/202612010021_admissions.sql) ----
 // Clients may only read these tables; every change goes through an RPC. A stale
-// `version` raises SQLSTATE 40001 ("changed by someone else").
+// `version` raises SQLSTATE PT409 (HTTP 409, "changed by someone else").
 
 export const DOCUMENT_BUCKET = 'erp-documents';
 export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
@@ -995,4 +1101,198 @@ export async function listProfilesByIds(ctx: Ctx, ids: string[]): Promise<Profil
   const { data, error } = await scoped('profiles', ctx).in('id', ids);
   if (error) throw new Error(error.message);
   return (data ?? []) as Profile[];
+}
+
+// ---- live sync --------------------------------------------------------------------
+// Realtime is a refresh hint. Postgres Changes cannot authorize a deleted row
+// with RLS, so both clients reconcile deletions through scoped database reads.
+const LIVE_TABLES = ['students', 'teachers', 'classes', 'sections', 'timetables', 'attendance', 'fee_records', 'notices',
+  'notifications', 'leave_requests', 'events', 'transport_routes', 'library_books', 'inventory', 'assignments', 'exams', 'marks',
+  'parent_student_links', 'fee_payment_receipts', 'study_materials', 'transport_allocations'];
+export function startLiveSync(ctx: Ctx, emit: (table: string | null) => void): () => void {
+  let active = true;
+  let pending: number | undefined;
+  const channel = supabase.channel(`school:${ctx.schoolId}:${ctx.sessionId}`);
+  const onFocus = () => {
+    if (!active || document.visibilityState !== 'visible' || pending !== undefined) return;
+    pending = window.setTimeout(() => {
+      pending = undefined;
+      if (active && document.visibilityState === 'visible') emit(null);
+    }, 150);
+  };
+  for (const table of LIVE_TABLES) {
+    for (const event of ['INSERT', 'UPDATE'] as const) {
+      channel.on('postgres_changes', { event, schema: 'public', table, filter: `school_id=eq.${ctx.schoolId}` }, onFocus);
+    }
+  }
+  channel.subscribe((status) => { if (status === 'SUBSCRIBED') onFocus(); });
+  const interval = window.setInterval(onFocus, 30_000);
+  window.addEventListener('focus', onFocus);
+  window.addEventListener('online', onFocus);
+  document.addEventListener('visibilitychange', onFocus);
+  return () => {
+    active = false;
+    window.clearInterval(interval);
+    window.clearTimeout(pending);
+    window.removeEventListener('focus', onFocus);
+    window.removeEventListener('online', onFocus);
+    document.removeEventListener('visibilitychange', onFocus);
+    void supabase.removeChannel(channel);
+  };
+}
+
+export async function listLinkedChildren(ctx: Ctx, parentId: string): Promise<Student[]> {
+  const { data: references, error: linkError } = await scoped('parent_student_links', ctx)
+    .eq('parent_id', parentId).order('student_id');
+  if (linkError) throw linkError;
+  const ids = (references as ParentStudentLink[]).map(({ student_id }) => student_id);
+  if (ids.length === 0) return [];
+  const { data, error } = await scoped('students', ctx).in('id', ids).order('payload->>name');
+  if (error) throw error;
+  return (data ?? []) as Student[];
+}
+
+export async function listChildReceipts(ctx: Ctx, studentId: string): Promise<FeeReceipt[]> {
+  const { data, error } = await supabase.from('fee_payment_receipts')
+    .select('id,school_id,session_id,order_id,payment_id,receipt_no,amount,created_at,razorpay_orders!inner(fee_records!inner(student_id))')
+    .eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId)
+    .eq('razorpay_orders.fee_records.student_id', studentId).order('created_at', { ascending: false }).limit(100);
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function getSharedDocumentLink(reference: string): Promise<string> {
+  const prefix = 'supabase://erp-documents/';
+  if (!reference.startsWith(prefix)) throw new Error('This item does not have a managed school document.');
+  return getSignedDocumentUrl(reference.slice(prefix.length));
+}
+
+export function listTransportAllocations(ctx: Ctx, routeId: string, page: number): Promise<Page<TransportAllocation>> {
+  return listPage<TransportAllocation>('transport_allocations', ctx, {
+    page, pageSize: 25, eq: { route_id: routeId }, order: { column: 'student_id' },
+  });
+}
+
+export async function assignStudentTransport(studentId: string, routeId: string | null, expectedRoute: string | null, reason: string) {
+  const { error } = await supabase.rpc('assign_student_transport', {
+    p_student: studentId, p_route: routeId, p_expected_route: expectedRoute, p_reason: reason,
+  });
+  if (error) throw error;
+}
+
+export async function listStudentsByIds(ctx: Ctx, ids: string[]): Promise<Student[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await scoped('students', ctx).in('id', ids);
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function childTransport(studentId: string): Promise<TransportPayload | null> {
+  const { data, error } = await supabase.rpc('child_transport', { p_student: studentId });
+  if (error) throw error;
+  return data;
+}
+
+// ---- transport fleet registry (migration 202612140042) ----
+export function listTransportVehicles(ctx: Ctx, page: number, search: string): Promise<Page<TransportVehicle>> {
+  return listPage<TransportVehicle>('transport_vehicles', ctx, {
+    page, pageSize: 25, search, searchColumns: ['payload->>vehicleNumber', 'payload->>registrationNumber', 'payload->>makeModel'],
+    order: { column: 'payload->>vehicleNumber' },
+  });
+}
+export function listTransportStaffPage(ctx: Ctx, page: number, search: string): Promise<Page<TransportStaff>> {
+  return listPage<TransportStaff>('transport_staff', ctx, {
+    page, pageSize: 25, search, searchColumns: ['payload->>name', 'payload->>phone'],
+    order: { column: 'payload->>name' },
+  });
+}
+export async function listAllTransportVehicles(ctx: Ctx): Promise<TransportVehicle[]> {
+  const { data, error } = await scoped('transport_vehicles', ctx).order('payload->>vehicleNumber').limit(500);
+  if (error) throw error;
+  return (data ?? []) as TransportVehicle[];
+}
+export async function listAllTransportStaff(ctx: Ctx, role?: TransportStaff['payload']['staffRole']): Promise<TransportStaff[]> {
+  let req = scoped('transport_staff', ctx).order('payload->>name').limit(500);
+  if (role) req = req.eq('payload->>staffRole', role);
+  const { data, error } = await req;
+  if (error) throw error;
+  return (data ?? []) as TransportStaff[];
+}
+export async function saveTransportVehicle(id: string | null, payload: TransportVehiclePayload, reason = ''): Promise<{ id: string; payload: TransportVehiclePayload }> {
+  const { data, error } = await supabase.rpc('save_transport_vehicle', { p_id: id, p_payload: payload, p_reason: reason });
+  if (error) throw new Error(error.message);
+  return data as { id: string; payload: TransportVehiclePayload };
+}
+export async function deleteTransportVehicle(id: string, reason: string): Promise<void> {
+  const { error } = await supabase.rpc('delete_transport_vehicle', { p_id: id, p_reason: reason });
+  if (error) throw new Error(error.message);
+}
+export async function saveTransportStaff(id: string | null, payload: TransportStaffPayload, reason = ''): Promise<{ id: string; payload: TransportStaffPayload }> {
+  const { data, error } = await supabase.rpc('save_transport_staff', { p_id: id, p_payload: payload, p_reason: reason });
+  if (error) throw new Error(error.message);
+  return data as { id: string; payload: TransportStaffPayload };
+}
+export async function deleteTransportStaff(id: string, reason: string): Promise<void> {
+  const { error } = await supabase.rpc('delete_transport_staff', { p_id: id, p_reason: reason });
+  if (error) throw new Error(error.message);
+}
+export async function getRouteCrew(ctx: Ctx, routeId: string): Promise<TransportRouteCrew | null> {
+  const { data, error } = await scoped('transport_route_crew', ctx).eq('route_id', routeId).order('route_id').limit(1);
+  if (error) throw error;
+  return ((data ?? []) as TransportRouteCrew[])[0] ?? null;
+}
+export async function setRouteCrew(routeId: string, vehicleId: string | null, driverId: string | null, attendantId: string | null, reason: string): Promise<TransportRouteCrew> {
+  const { data, error } = await supabase.rpc('set_route_crew', {
+    p_route: routeId, p_vehicle: vehicleId, p_driver: driverId, p_attendant: attendantId, p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+  return data as TransportRouteCrew;
+}
+
+// Dedicated complete reads for report totals/exports, retaining tenant/session filters and RLS.
+export async function loadReportData(ctx: Ctx) {
+  async function all<T>(table: string): Promise<T[]> {
+    return reportRows<T>(async (offset, limit) => {
+      const result = await supabase.from(table).select('*', { count: 'exact' })
+        .eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId)
+        .order('id').range(offset, offset + limit - 1);
+      return { data: result.data as T[] | null, count: result.count, error: result.error };
+    });
+  }
+  const [attendance, marks, fees, students, sections, classes, exams, assignments] = await Promise.all([
+    all<AttendanceRow>('attendance'), all<MarkRow>('marks'), all<FeeRecord>('fee_records'),
+    all<Student>('students'), all<Section>('sections'), all<Klass>('classes'),
+    all<Exam>('exams'), all<Assignment>('assignments'),
+  ]);
+  return { attendance, marks, fees, students, sections, classes, exams, assignments };
+}
+
+export interface ScholarshipApplication {
+  id: string; fee_id: string; name: string; amount: number;
+  status: 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'AWARDED'; requested_by: string;
+}
+export async function scholarshipWorkflow(ctx: Ctx) {
+  const [procedure, applications] = await Promise.all([
+    scoped('scholarship_procedures', ctx).limit(1),
+    scoped('scholarship_applications', ctx).order('requested_at', { ascending: false }).limit(200),
+  ]);
+  if (procedure.error) throw procedure.error;
+  if (applications.error) throw applications.error;
+  return { enabled: procedure.data?.[0]?.enabled === true, applications: (applications.data ?? []) as ScholarshipApplication[] };
+}
+export async function configureScholarships(enabled: boolean, reason: string) {
+  const { error } = await supabase.rpc('configure_scholarship_procedure', { p_enabled: enabled, p_reason: reason });
+  if (error) throw error;
+}
+export async function requestScholarship(request: string, fee: string, name: string, amount: number, reason: string) {
+  const { error } = await supabase.rpc('request_scholarship', { p_request: request, p_fee: fee, p_name: name, p_amount: amount, p_reason: reason });
+  if (error) throw error;
+}
+export async function reviewScholarship(request: string, approve: boolean, reason: string) {
+  const { error } = await supabase.rpc('review_scholarship', { p_request: request, p_approve: approve, p_reason: reason });
+  if (error) throw error;
+}
+export async function awardScholarship(request: string, reason: string) {
+  const { error } = await supabase.rpc('award_scholarship', { p_request: request, p_reason: reason });
+  if (error) throw error;
 }

@@ -6,6 +6,7 @@ vi.mock('../api', () => ({
   listAdmissions: vi.fn(), listStaffProfiles: vi.fn(), listAdmissionDocuments: vi.fn(), listAdmissionHistory: vi.fn(),
   submitAdmission: vi.fn(), reviewAdmission: vi.fn(), allocateSection: vi.fn(), finalizeAdmission: vi.fn(), deleteDraftAdmission: vi.fn(),
   createAdmission: vi.fn(), updateAdmission: vi.fn(), findAdmissionDuplicates: vi.fn(),
+  listStudentParentLinks: vi.fn(), linkParentStudent: vi.fn(), adminCreateAccount: vi.fn(),
   uploadAdmissionDocument: vi.fn(), removeAdmissionDocument: vi.fn(), getSignedDocumentUrl: vi.fn(), validateDocumentFile: vi.fn(() => null),
 }));
 
@@ -36,6 +37,7 @@ beforeEach(() => {
   vi.mocked(api.listStaffProfiles).mockResolvedValue([{ id: 'par1', role: 'PARENT', name: 'Vikram Verma', email: 'v@x.test', school_id: 'sch', session_id: 'ses' }] as never);
   vi.mocked(api.listAdmissionDocuments).mockResolvedValue([]);
   vi.mocked(api.listAdmissionHistory).mockResolvedValue([]);
+  vi.mocked(api.listStudentParentLinks).mockResolvedValue([]);
   vi.mocked(api.validateDocumentFile).mockReturnValue(null);
 });
 
@@ -128,5 +130,96 @@ describe('Admission applications', () => {
       expect(within(dialog).queryByRole('button', { name })).not.toBeInTheDocument();
     }
     expect(within(dialog).getByText('ADM-00001')).toBeInTheDocument();
+  });
+
+  it('links an existing parent to an enrolled student from the guardian panel', async () => {
+    setList([app({ status: 'ENROLLED', admission_number: 'ADM-00001', student_id: 'stu1', allocated_section_id: 's7a' })]);
+    vi.mocked(api.linkParentStudent).mockResolvedValue({ id: 'link1', created: true });
+    const user = userEvent.setup();
+    renderIt();
+    await user.click(await screen.findByRole('button', { name: 'Open' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('button', { name: 'Link existing parent' }));
+    await user.selectOptions(within(dialog).getByLabelText('Parent account (required)'), 'par1');
+    await user.click(within(dialog).getByRole('button', { name: 'Link parent' }));
+    await waitFor(() => expect(api.linkParentStudent).toHaveBeenCalledWith('par1', 'stu1'));
+    expect(await within(dialog).findByText(/Parent linked to this student/)).toBeInTheDocument();
+  });
+
+  it('shows already-linked parents instead of offering them again', async () => {
+    setList([app({ status: 'ENROLLED', admission_number: 'ADM-00001', student_id: 'stu1', allocated_section_id: 's7a' })]);
+    vi.mocked(api.listStudentParentLinks).mockResolvedValue([{ id: 'link1', school_id: 'sch', session_id: 'ses', parent_id: 'par1', student_id: 'stu1' }]);
+    const user = userEvent.setup();
+    renderIt();
+    await user.click(await screen.findByRole('button', { name: 'Open' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByText(/Vikram Verma \(v@x\.test\)/).length).toBeGreaterThan(0);
+    await user.click(await within(dialog).findByRole('button', { name: 'Link existing parent' }));
+    expect(within(dialog).getByText(/No unlinked active parent accounts/)).toBeInTheDocument();
+  });
+
+  it('invites one new guardian for the enrolled student through the account function', async () => {
+    setList([app({
+      status: 'ENROLLED', admission_number: 'ADM-00001', student_id: 'stu1', allocated_section_id: 's7a',
+      guardians: [{ relation: 'Mother', name: 'Meera Verma', phone: '9800011122', email: 'meera@x.test' }],
+    })]);
+    vi.mocked(api.adminCreateAccount).mockResolvedValue({ ok: true, invited: true });
+    const user = userEvent.setup();
+    renderIt();
+    await user.click(await screen.findByRole('button', { name: 'Open' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('button', { name: 'Invite new guardian' }));
+    expect(within(dialog).getByLabelText('Guardian name (required)')).toHaveValue('Meera Verma');
+    expect(within(dialog).getByLabelText('Guardian email (required)')).toHaveValue('meera@x.test');
+    await user.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
+    await waitFor(() => expect(api.adminCreateAccount).toHaveBeenCalledWith(
+      { action: 'create', role: 'PARENT', name: 'Meera Verma', email: 'meera@x.test', studentId: 'stu1' }, 'invite',
+    ));
+    expect(await within(dialog).findByText(/Guardian invited and linked/)).toBeInTheDocument();
+  });
+
+  it('refuses a duplicate guardian email and points to the existing account', async () => {
+    setList([app({ status: 'ENROLLED', admission_number: 'ADM-00001', student_id: 'stu1', allocated_section_id: 's7a' })]);
+    const user = userEvent.setup();
+    renderIt();
+    await user.click(await screen.findByRole('button', { name: 'Open' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('button', { name: 'Invite new guardian' }));
+    await user.type(within(dialog).getByLabelText('Guardian name (required)'), 'Vikram Verma');
+    await user.type(within(dialog).getByLabelText('Guardian email (required)'), 'v@x.test');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/already exists \(Vikram Verma\)/);
+    expect(within(dialog).getByRole('button', { name: 'Send invitation' })).toBeDisabled();
+    expect(api.adminCreateAccount).not.toHaveBeenCalled();
+  });
+
+  it('shows a failed guardian invitation without claiming success', async () => {
+    setList([app({
+      status: 'ENROLLED', admission_number: 'ADM-00001', student_id: 'stu1', allocated_section_id: 's7a',
+      guardians: [{ relation: 'Mother', name: 'Meera Verma', phone: '9800011122', email: 'meera@x.test' }],
+    })]);
+    vi.mocked(api.adminCreateAccount).mockResolvedValue({ ok: false, error: 'Email domain is not permitted' });
+    const user = userEvent.setup();
+    renderIt();
+    await user.click(await screen.findByRole('button', { name: 'Open' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('button', { name: 'Invite new guardian' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
+    expect(await within(dialog).findByText('Email domain is not permitted')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Guardian invited and linked/)).not.toBeInTheDocument();
+  });
+
+  it('reports unconfirmed email delivery after the guardian account is created', async () => {
+    setList([app({
+      status: 'ENROLLED', admission_number: 'ADM-00001', student_id: 'stu1', allocated_section_id: 's7a',
+      guardians: [{ relation: 'Mother', name: 'Meera Verma', phone: '9800011122', email: 'meera@x.test' }],
+    })]);
+    vi.mocked(api.adminCreateAccount).mockResolvedValue({ ok: true, invited: false });
+    const user = userEvent.setup();
+    renderIt();
+    await user.click(await screen.findByRole('button', { name: 'Open' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('button', { name: 'Invite new guardian' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
+    expect(await within(dialog).findByText(/Email delivery could not be confirmed/)).toBeInTheDocument();
   });
 });

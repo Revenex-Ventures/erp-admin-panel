@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './auth';
 import Layout from './components/Layout';
 import { Spinner } from './components/ui';
 import Login from './pages/Login';
+import { AccountLink, RequestPasswordReset } from './pages/AccountLink';
 import Dashboard from './pages/Dashboard';
 import Admissions from './pages/Admissions';
 import Faculty from './pages/Faculty';
@@ -35,28 +36,72 @@ import Library from './pages/Library';
 import Attendance from './pages/Attendance';
 import Settings from './pages/Settings';
 import Pta from './pages/Pta';
+import ParentPortal from './pages/ParentPortal';
+import RolePortalLayout from './components/RolePortalLayout';
+import Onboarding from './pages/Onboarding';
+import { looksLikeAuthCallbackUrl } from './lib/accountCallback';
+import { SCHOOL_ONBOARDING_ENABLED } from './lib/featureFlags';
+import type { ErpRole } from './types';
 
-function Gate({ children }: { children: React.ReactNode }) {
-  const { loading, profile } = useAuth();
+function portalHome(role: ErpRole) {
+  if (role === 'ACCOUNTANT') return '/accountant';
+  if (role === 'PARENT') return '/parent';
+  return '/';
+}
+
+function Gate({ roles, children }: { roles: ErpRole[]; children: React.ReactNode }) {
+  const { loading, profile, mfaStage, needsOnboarding } = useAuth();
   if (loading) return <Spinner />;
-  if (!profile) return <Navigate to="/login" replace />;
-  return <>{children}</>;
+  if (SCHOOL_ONBOARDING_ENABLED && needsOnboarding) return <Navigate to="/onboarding" replace />;
+  if (!profile || mfaStage !== 'ok') return <Navigate to="/login" replace />;
+  if (!roles.includes(profile.role)) return <Navigate to={portalHome(profile.role)} replace />;
+  return <React.Fragment key={`${profile.id}:${profile.school_id}:${profile.session_id}`}>{children}</React.Fragment>;
 }
 
 function LoginRoute() {
-  const { loading, profile } = useAuth();
+  const { loading, profile, mfaStage, needsOnboarding } = useAuth();
   if (loading) return <Spinner />;
-  if (profile) return <Navigate to="/" replace />;
+  if (SCHOOL_ONBOARDING_ENABLED && needsOnboarding) return <Navigate to="/onboarding" replace />;
+  if (profile && mfaStage === 'ok') return <Navigate to={portalHome(profile.role)} replace />;
   return <Login />;
 }
 
+function OnboardingRoute() {
+  if (!SCHOOL_ONBOARDING_ENABLED) return <Navigate to="/login" replace />;
+  return <Onboarding />;
+}
+
 export default function App() {
+  // Supabase's default invite/recovery template redirects to the site root with an implicit-flow
+  // fragment. Intercept it before any route gate so the one-time session is not mistaken for a
+  // signed-in portal account and the token is scrubbed by AccountLink.
+  const [authCallback] = React.useState(() => typeof window !== 'undefined' && looksLikeAuthCallbackUrl(window.location.search, window.location.hash));
+  if (authCallback) {
+    return (
+      <BrowserRouter>
+        <Routes>
+          <Route path="*" element={<AccountLink />} />
+        </Routes>
+      </BrowserRouter>
+    );
+  }
   return (
     <AuthProvider>
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginRoute />} />
-          <Route element={<Gate><Layout /></Gate>}>
+          <Route path="/auth/callback" element={<LoginRoute />} />
+          <Route path="/auth/account" element={<AccountLink />} />
+          <Route path="/auth/forgot" element={<RequestPasswordReset />} />
+          <Route path="/onboarding" element={<OnboardingRoute />} />
+          <Route path="/accountant" element={<Gate roles={['ACCOUNTANT']}><RolePortalLayout /></Gate>}>
+            <Route index element={<Fees readOnly />} />
+            <Route path="receipts" element={<Receipts readOnly />} />
+          </Route>
+          <Route path="/parent" element={<Gate roles={['PARENT']}><RolePortalLayout /></Gate>}>
+            <Route index element={<ParentPortal />} />
+          </Route>
+          <Route element={<Gate roles={['ADMIN', 'PRINCIPAL']}><Layout /></Gate>}>
             <Route index element={<Dashboard />} />
             <Route path="admissions" element={<Admissions />} />
             <Route path="faculty" element={<Faculty />} />

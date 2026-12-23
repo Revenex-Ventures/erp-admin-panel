@@ -29,6 +29,9 @@ try {
   const sql = (await readFile(new URL('./full_test.sql', import.meta.url), 'utf8')).split('\n').filter((l) => !l.startsWith('\\')).join('\n');
   const c = await db.pool.connect();
   try {
+    // The suite sets only request.jwt.claim.sub. Grant an aal2 assurance level for the
+    // whole run so privileged staff writes pass; explicit aal1 denial is tested separately.
+    await c.query("select set_config('request.jwt.claim.aal', 'aal2', false)");
     for (const stmt of split(sql)) {
       try {
         const res = await c.query(stmt);

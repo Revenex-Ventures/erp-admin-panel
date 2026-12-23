@@ -3,11 +3,12 @@ import { useAuth } from '../auth';
 import * as api from '../api';
 import type { FeeRecord } from '../types';
 import { Card, Empty, ErrorBox, Field, Modal, Pager, Pill, Spinner, Stat, rupees, statusTone, useAsync } from '../components/ui';
+import { downloadCsv } from '../lib/csv';
 import { usePaged } from '../lib/usePaged';
 
 const PAGE = 25;
 
-export default function Fees() {
+export default function Fees({ readOnly = false }: { readOnly?: boolean }) {
   const { profile } = useAuth();
   const ctx = { schoolId: profile!.school_id, sessionId: profile!.session_id };
   const [statusFilter, setStatusFilter] = useState('');
@@ -75,11 +76,11 @@ export default function Fees() {
         <Stat k="Outstanding" v={totals.data ? rupees(Math.max(0, totalBilled - totalCollected)) : '…'} />
       </div>
 
-      <div className="note-box">
+      {!readOnly && <div className="note-box">
         Online payments arrive from the school app's payment flow; cash and cheque collections
         are recorded under Voucher / Counter Billing (cheques count once cleared). This page
         edits the fee structure (heads, discounts, due dates); it never records or edits payments.
-      </div>
+      </div>}
 
       <div className="toolbar">
         <Field inline label="Search"><input value={list.input} onChange={(e) => list.setInput(e.target.value)} placeholder="Student name" /></Field>
@@ -88,6 +89,13 @@ export default function Fees() {
             <option value="">All</option><option>PENDING</option><option>PARTIAL</option><option>PAID</option>
           </select>
         </Field>
+        {readOnly && <button className="btn" disabled={list.loading || !!list.error || !filtered.length} onClick={() =>
+          downloadCsv('fee-balances.csv', ['Student', 'Class', 'Billed (INR)', 'Paid (INR)', 'Due (INR)', 'Due date', 'Status'],
+            filtered.map(({ payload: fee }) => [fee.studentName, `${fee.classGrade}-${fee.division}`,
+              (fee.totalFee / 100).toFixed(2), (fee.paidAmount / 100).toFixed(2),
+              (Math.max(0, fee.totalFee - fee.paidAmount) / 100).toFixed(2), fee.dueDate, fee.status]))}>
+          Export this page
+        </button>}
       </div>
 
       {totals.error && <ErrorBox message={`Totals unavailable: ${totals.error}`} />}
@@ -95,7 +103,7 @@ export default function Fees() {
       <Card title={`Fee records (${list.total})`}>
         {filtered.length === 0 ? <Empty>No fee records match.</Empty> : (
           <table className="data stack-mobile">
-            <thead><tr><th>Student</th><th>Class</th><th>Total</th><th>Paid</th><th>Due</th><th>Due date</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th>Student</th><th>Class</th><th>Total</th><th>Paid</th><th>Due</th><th>Due date</th><th>Status</th>{!readOnly && <th>Actions</th>}</tr></thead>
             <tbody>
               {filtered.map((f) => {
                 const due = Math.max(0, f.payload.totalFee - f.payload.paidAmount);
@@ -108,7 +116,7 @@ export default function Fees() {
                     <td data-label="Due">{rupees(due)}</td>
                     <td data-label="Due date">{f.payload.dueDate}</td>
                     <td data-label="Status"><Pill tone={statusTone(f.payload.status)}>{f.payload.status}</Pill></td>
-                    <td className="right">
+                    {!readOnly && <td className="right">
                       <button className="btn small" onClick={() => {
                         setEditing(f);
                         setForm({
@@ -121,7 +129,7 @@ export default function Fees() {
                         });
                         setActionError(null);
                       }}>Adjust</button>
-                    </td>
+                    </td>}
                   </tr>
                 );
               })}
@@ -131,7 +139,7 @@ export default function Fees() {
         {filtered.length > 0 && <Pager page={list.page} pageSize={PAGE} total={list.total} onPage={list.setPage} />}
       </Card>
 
-      {editing && (
+      {!readOnly && editing && (
         <Modal title={`Adjust fee structure - ${editing.payload.studentName}`} onClose={() => setEditing(null)}>
           <form onSubmit={submitEdit}>
             <ErrorBox message={actionError} />

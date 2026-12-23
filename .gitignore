@@ -25,3 +25,17 @@ dist-ssr
 
 # local real-database stack (embedded Postgres data, PostgREST binary, stored files)
 .local/
+
+# mock backend persisted state (synthetic demo data)
+mock/.state.json
+test-results/
+playwright-report/
+.baseline/
+
+# environment files: may hold server secrets. Only the template is tracked.
+.env
+.env.*
+!.env.example
+
+.vercel
+.env*

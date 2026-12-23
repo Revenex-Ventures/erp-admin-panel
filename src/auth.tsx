@@ -1,19 +1,27 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
+import { SCHOOL_ONBOARDING_ENABLED } from './lib/featureFlags';
+import { requiresWebMfa } from './lib/webMfa';
 import type { Profile } from './types';
 
-// The panel is operated by the school's ERP administrator. The backend's staff()
-// set is PRINCIPAL + ADMIN; ACCOUNTANT is excluded deliberately: it only has
-// fee/payment reads, so the panel would render mostly empty for it.
-const STAFF_ROLES = ['PRINCIPAL', 'ADMIN'];
+const WEB_ROLES = ['PRINCIPAL', 'ADMIN', 'ACCOUNTANT', 'PARENT'];
+const ROLE_ERROR = 'This web portal is for Admin, Principal, Accountant and Parent accounts.';
+
+// 'ok' = signed in at the required assurance level; 'enroll' = no TOTP factor yet;
+// 'challenge' = factor exists, code not yet entered this session.
+export type MfaStage = 'none' | 'enroll' | 'challenge' | 'ok';
 
 interface AuthState {
   loading: boolean;
   profile: Profile | null;
   schoolName: string;
   sessionName: string;
+  needsOnboarding: boolean;
   notStaff: boolean;
+  authError: string | null;
+  mfaStage: MfaStage;
   signIn: (email: string, password: string) => Promise<string | null>;
+  signInWithGoogle: () => Promise<string | null>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -44,26 +52,73 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [schoolName, setSchoolName] = useState('');
   const [sessionName, setSessionName] = useState('');
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [notStaff, setNotStaff] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [mfaStage, setMfaStage] = useState<MfaStage>('none');
 
+  const authRevision = useRef(0);
   const apply = useCallback(async () => {
-    const { profile: p, schoolName: s, sessionName: a } = await loadProfile();
-    if (p && !STAFF_ROLES.includes(p.role)) {
-      setNotStaff(true);
-      setProfile(null);
-      return;
+    const revision = ++authRevision.current;
+    try {
+      const { profile: p, schoolName: s, sessionName: a } = await loadProfile();
+      const { data: sess } = await supabase.auth.getSession();
+      if (revision !== authRevision.current || (p && p.id !== sess.session?.user.id)) return;
+      if (sess.session && !p) {
+        // Signed in (e.g. via Google) but no school membership. The proposed
+        // operator-reviewed onboarding surface is gated off unless explicitly enabled.
+        setProfile(null);
+        setMfaStage('none');
+        if (SCHOOL_ONBOARDING_ENABLED) {
+          setNeedsOnboarding(true);
+          setAuthError(null);
+          return;
+        }
+        // Otherwise refuse server-side data and drop the session.
+        setNeedsOnboarding(false);
+        setAuthError('No school profile is linked to this account. Ask your school administrator to create one.');
+        await supabase.auth.signOut();
+        return;
+      }
+      if (p && (p.deactivated_at || !WEB_ROLES.includes(p.role))) {
+        setNotStaff(true);
+        setProfile(null);
+        setMfaStage('none');
+        setAuthError(p.deactivated_at ? 'This school account is deactivated.' : ROLE_ERROR);
+        await supabase.auth.signOut();
+        return;
+      }
+      const mfaRequired = p ? requiresWebMfa(p.role) : false;
+      const aal = mfaRequired ? (await supabase.auth.mfa.getAuthenticatorAssuranceLevel()).data : null;
+      if (revision !== authRevision.current) return;
+      setNotStaff(false);
+      setNeedsOnboarding(false);
+      if (p) setAuthError(null);
+      setProfile(p);
+      setSchoolName(s);
+      setSessionName(a);
+      if (!p) { setMfaStage('none'); return; }
+      if (!mfaRequired) { setMfaStage('ok'); return; }
+      if (aal?.currentLevel === 'aal2') setMfaStage('ok');
+      else if (aal?.nextLevel === 'aal2') setMfaStage('challenge');
+      else setMfaStage('enroll');
+    } catch {
+      if (revision === authRevision.current) {
+        setProfile(null);
+        setMfaStage('none');
+        setAuthError('School sign-in could not be verified. Try again.');
+      }
+    } finally {
+      if (revision === authRevision.current) setLoading(false);
     }
-    setNotStaff(false);
-    setProfile(p);
-    setSchoolName(s);
-    setSessionName(a);
   }, []);
-
+  const invalidateAuthLoad = useCallback(() => { authRevision.current++; }, []);
   useEffect(() => {
-    apply().finally(() => setLoading(false));
-    const { data: sub } = supabase.auth.onAuthStateChange(() => { apply(); });
-    return () => sub.subscription.unsubscribe();
-  }, [apply]);
+    // Supabase emits INITIAL_SESSION after restoring storage. Only the most recent
+    // auth lookup can release the initial route guard.
+    const { data: sub } = supabase.auth.onAuthStateChange(() => { void apply(); });
+    return () => { invalidateAuthLoad(); sub.subscription.unsubscribe(); };
+  }, [apply, invalidateAuthLoad]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -72,20 +127,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (userData.user) {
       const { data: profiles } = await supabase.from('profiles').select('*').eq('id', userData.user.id).limit(1);
       const p = profiles?.[0] as Profile | undefined;
-      if (!p) return 'No school profile is linked to this account.';
-      if (!STAFF_ROLES.includes(p.role)) {
+      if (!p) return SCHOOL_ONBOARDING_ENABLED ? null : 'No school profile is linked to this account.';
+      if (p.deactivated_at || !WEB_ROLES.includes(p.role)) {
         await supabase.auth.signOut();
-        return 'This panel is for the school\'s ERP administrator (Admin or Principal accounts).';
+        return p.deactivated_at ? 'This school account is deactivated.' : ROLE_ERROR;
       }
     }
     return null;
+  }, []);
+
+  const signInWithGoogle = useCallback(async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    });
+    return error ? error.message : null;
   }, []);
 
   const signOut = useCallback(async () => { await supabase.auth.signOut(); }, []);
   const refreshProfile = useCallback(async () => { await apply(); }, [apply]);
 
   return (
-    <Ctx.Provider value={{ loading, profile, schoolName, sessionName, notStaff, signIn, signOut, refreshProfile }}>
+    <Ctx.Provider value={{ loading, profile, schoolName, sessionName, needsOnboarding, notStaff, authError, mfaStage, signIn, signInWithGoogle, signOut, refreshProfile }}>
       {children}
     </Ctx.Provider>
   );

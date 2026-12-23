@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../auth';
 import * as api from '../api';
+import { disablePush, enablePush, pushPermission, pushSupported } from '../lib/push';
 import { Card, ErrorBox, Field, Modal, Spinner, useAsync } from '../components/ui';
 
 export default function Settings() {
@@ -19,6 +20,8 @@ export default function Settings() {
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushNotice, setPushNotice] = useState<string | null>(null);
 
   if (school.loading || schoolProfile.loading || sessions.loading) return <Spinner />;
   if (school.error) return <ErrorBox message={school.error} />;
@@ -106,6 +109,35 @@ export default function Settings() {
     }
   }
 
+  async function turnOnPush() {
+    setPushBusy(true);
+    setPushNotice(null);
+    try {
+      const result = await enablePush();
+      if (result === 'granted') setPushNotice('Notifications are on for this browser.');
+      else if (result === 'denied') setPushNotice('The browser blocked notifications. Allow them in site settings and try again.');
+      else setPushNotice('Push is not configured for this build.');
+    } catch (err) {
+      setPushNotice((err as Error).message);
+    } finally {
+      setPushBusy(false);
+    }
+  }
+  async function turnOffPush() {
+    setPushBusy(true);
+    setPushNotice(null);
+    try {
+      await disablePush();
+      setPushNotice('Notifications are off for this browser.');
+    } catch (err) {
+      setPushNotice((err as Error).message);
+    } finally {
+      setPushBusy(false);
+    }
+  }
+  const pushReady = pushSupported();
+  const pushAllowed = pushPermission() === 'granted';
+
   const row = (k: string, v?: string | null) => (
     <div className="rows"><div className="row"><span className="muted" style={{ minWidth: 90 }}>{k}</span><span className="grow">{v || <span className="muted">Not set</span>}</span></div></div>
   );
@@ -141,6 +173,17 @@ export default function Settings() {
         {row('When a section is full', polView.capacityMode === 'ENFORCE' ? 'Block the allocation' : polView.capacityMode === 'OFF' ? 'Ignore capacity' : 'Warn, but allow')}
         {row('Admission number prefix', polView.admissionPrefix)}
         <div className="hint" style={{ marginTop: 8 }}>These are this school's own rules. Nothing here is a legal requirement; set them to match your school's approved admission policy.</div>
+      </Card>
+      <Card title="Browser notifications" actions={pushReady ? (
+        <button className="btn" onClick={pushAllowed ? turnOffPush : turnOnPush} disabled={pushBusy}>
+          {pushBusy ? 'Saving…' : pushAllowed ? 'Turn off' : 'Enable'}
+        </button>
+      ) : undefined}>
+        {row('Status', pushReady ? (pushAllowed ? 'Allowed on this browser' : 'Not enabled') : 'Not configured for this build')}
+        <div className="hint" style={{ marginTop: 8 }}>
+          Alerts always arrive in the in-app inbox. This only adds device notifications for this browser and account.
+        </div>
+        {pushNotice && <p className="hint" role="status">{pushNotice}</p>}
       </Card>
       {notice && <p className="hint" role="status">{notice}</p>}
 

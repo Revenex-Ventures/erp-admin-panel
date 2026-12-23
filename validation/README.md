@@ -1,7 +1,8 @@
 # Disposable Postgres validation (local, reproducible)
 
-Local-only validation of the panel migrations against a real PostgreSQL engine.
-Nothing here touches any live project. No secrets; fixtures are synthetic.
+`npm run test:db` is local-only validation against PGlite/disposable PostgreSQL with synthetic fixtures. It does not contact hosted Supabase. The explicitly named `showcase_*_acceptance.mjs`, `showcase_*inspect*.mjs` and `showcase_execute.mjs` tools are separate operator workflows that can contact the authorized showcase and require ignored local configuration; do not run every file in this folder as a glob.
+
+The canonical source now contains 57 migrations. The local full runner emits `test-results/backend-regression-*.json`. Windows temporary PostgreSQL disposal uses the matching native `pg_ctl`, bounded shutdown and verified temporary paths; it never targets a shared/hosted database. Hosted scripts and exact passing receipts are catalogued in [the management handover](../docs/MANAGEMENT_HANDOVER_2026-12-14.md). One-time recovery/publication fixtures retain their history and should not be blindly rerun after completion.
 
 ## Route
 - Server: `apt-get download postgresql-14` + `dpkg -x` into /tmp (no root, no docker).
@@ -70,3 +71,10 @@ Bugs this caught that mock/static checks missed (all fixed before the green run)
 Known limits: PG14.24 vs managed Supabase Postgres; auth.uid() emulated, not
 real JWT; RLS exercised over SQL not PostgREST; no storage/realtime/edge
 runtime; concurrency lock-verified by design, not load-tested.
+# Current backend verification (13 December 2026)
+
+Run `npm run test:db` from the Admin root after `npm ci` in both this repository and the Android `supabase/tests` directory. Set `REVENEX_ANDROID_DIR` when the sibling checkout differs from `D:/VS Code/Revenex Android`. The runner applies all 24 Android and all Admin migrations in order to disposable databases and executes the handler suites. Real PostgreSQL tests cover concurrent financial/account/push operations; PGlite covers schema/RLS workflow tests. No validation shim or synthetic seed belongs on an existing hosted project.
+
+New coverage includes missing assurance claims, original payment actor authorization, Accountant denials, recipient deactivation, fenced push completion, five-attempt exhaustion, atomic account transitions/quotas, append-only financial event history, partial/full refunds and signed email/refund handlers. See [operations](../docs/BACKEND_OPERATIONS.md) and [dated evidence](../docs/EXECUTION_LOG.md). Historical setup/results below are retained as historical evidence.
+
+Principal recovery verification runs in a disposable PostgreSQL instance and creates synthetic accounts and authorities. Run `node validation/principal_recovery.test.mjs` to reproduce two-school RLS, concurrency, audit and partial factor removal checks. The Auth factor adapter is simulated. Real Auth and physical-device acceptance belong on separate synthetic staging.

@@ -83,6 +83,18 @@
    "school_id": "revenex_demo",
    "session_id": "demo_2026",
    "grade": "10"
+  },
+  {
+   "id": "class27_10",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "grade": "10"
+  },
+  {
+   "id": "class27_11",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "grade": "11"
   }
  ],
  "sections": [
@@ -98,6 +110,20 @@
    "school_id": "revenex_demo",
    "session_id": "demo_2026",
    "class_id": "class_10",
+   "division": "A"
+  },
+  {
+   "id": "sec27_10_a",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "class_id": "class27_10",
+   "division": "A"
+  },
+  {
+   "id": "sec27_11_a",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "class_id": "class27_11",
    "division": "A"
   }
  ],
@@ -493,6 +519,357 @@
     "schoolId": "revenex_demo",
     "sessionId": "demo_2026"
    }
+  },
+  {
+   "id": "demo27_student",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "section_id": "sec27_11_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo27_student",
+    "admissionNumber": "DEMO-001",
+    "rollNumber": 1,
+    "name": "Demo Student",
+    "classGrade": "11",
+    "division": "A",
+    "dob": "01 Jan 2011",
+    "gender": "Unspecified",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2027",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2027"
+   }
+  },
+  {
+   "id": "demo27_student2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "section_id": "sec27_10_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo27_student2",
+    "admissionNumber": "DEMO-002",
+    "rollNumber": 1,
+    "name": "Sample Student Two",
+    "classGrade": "10",
+    "division": "A",
+    "dob": "15 Jun 2012",
+    "gender": "Female",
+    "bloodGroup": "B+",
+    "parentName": "Sample Parent",
+    "parentPhone": "9000000000",
+    "parentEmail": "",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2027",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2027"
+   }
+  },
+  {
+   "id": "demo27_sec_10_a_aarav",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "section_id": "sec27_11_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo27_sec_10_a_aarav",
+    "admissionNumber": "DEMO-102",
+    "rollNumber": 2,
+    "name": "Aarav Sharma",
+    "classGrade": "11",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Male",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2027",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2027"
+   }
+  },
+  {
+   "id": "demo27_sec_10_a_diya",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "section_id": "sec27_11_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo27_sec_10_a_diya",
+    "admissionNumber": "DEMO-103",
+    "rollNumber": 4,
+    "name": "Diya Patel",
+    "classGrade": "11",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Female",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2027",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2027"
+   }
+  },
+  {
+   "id": "demo27_sec_10_a_vihaan",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "section_id": "sec27_11_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo27_sec_10_a_vihaan",
+    "admissionNumber": "DEMO-104",
+    "rollNumber": 7,
+    "name": "Vihaan Gupta",
+    "classGrade": "11",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Male",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2027",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2027"
+   }
+  },
+  {
+   "id": "demo27_sec_10_a_ananya",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "section_id": "sec27_11_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo27_sec_10_a_ananya",
+    "admissionNumber": "DEMO-105",
+    "rollNumber": 3,
+    "name": "Ananya Iyer",
+    "classGrade": "11",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Female",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2027",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2027"
+   }
+  },
+  {
+   "id": "demo27_sec_10_a_kabir",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "section_id": "sec27_11_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo27_sec_10_a_kabir",
+    "admissionNumber": "DEMO-106",
+    "rollNumber": 5,
+    "name": "Kabir Mehta",
+    "classGrade": "11",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Male",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2027",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2027"
+   }
+  },
+  {
+   "id": "demo27_sec_9_a_advait",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "section_id": "sec27_10_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo27_sec_9_a_advait",
+    "admissionNumber": "DEMO-92",
+    "rollNumber": 2,
+    "name": "Advait Kulkarni",
+    "classGrade": "10",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Male",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2027",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2027"
+   }
+  },
+  {
+   "id": "demo27_sec_9_a_ira",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "section_id": "sec27_10_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo27_sec_9_a_ira",
+    "admissionNumber": "DEMO-93",
+    "rollNumber": 4,
+    "name": "Ira Deshmukh",
+    "classGrade": "10",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Female",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2027",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2027"
+   }
+  },
+  {
+   "id": "demo27_sec_9_a_reyansh",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "section_id": "sec27_10_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo27_sec_9_a_reyansh",
+    "admissionNumber": "DEMO-94",
+    "rollNumber": 5,
+    "name": "Reyansh Joshi",
+    "classGrade": "10",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Male",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2027",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2027"
+   }
+  },
+  {
+   "id": "demo27_sec_9_a_saanvi",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "section_id": "sec27_10_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo27_sec_9_a_saanvi",
+    "admissionNumber": "DEMO-95",
+    "rollNumber": 6,
+    "name": "Saanvi Bhatt",
+    "classGrade": "10",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Female",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2027",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2027"
+   }
+  },
+  {
+   "id": "demo27_sec_9_a_arjun",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "section_id": "sec27_10_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo27_sec_9_a_arjun",
+    "admissionNumber": "DEMO-96",
+    "rollNumber": 3,
+    "name": "Arjun Nambiar",
+    "classGrade": "10",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Male",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2027",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2027"
+   }
+  },
+  {
+   "id": "demo27_sec_9_a_zara",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2027",
+   "section_id": "sec27_10_a",
+   "profile_id": null,
+   "payload": {
+    "id": "demo27_sec_9_a_zara",
+    "admissionNumber": "DEMO-97",
+    "rollNumber": 7,
+    "name": "Zara Khan",
+    "classGrade": "10",
+    "division": "A",
+    "dob": "Not recorded",
+    "gender": "Female",
+    "bloodGroup": "Not recorded",
+    "parentName": "Demo Parent",
+    "parentPhone": "",
+    "parentEmail": "parent@revenex.demo",
+    "address": "Synthetic demonstration record",
+    "admissionDate": "01 Apr 2027",
+    "attendancePercent": 0,
+    "status": "ACTIVE",
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2027"
+   }
   }
  ],
  "teachers": [
@@ -594,6 +971,374 @@
     "schoolId": "revenex_demo",
     "sessionId": "demo_2026",
     "scholarshipName": "Sibling Discount"
+   }
+  },
+  {
+   "id": "fee_demo_sec_10_a_aarav",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "student_id": "demo_sec_10_a_aarav",
+   "payload": {
+    "id": "fee_demo_sec_10_a_aarav",
+    "studentId": "demo_sec_10_a_aarav",
+    "studentName": "Aarav Sharma",
+    "classGrade": "10",
+    "division": "A",
+    "tuitionFee": 4800000,
+    "examFee": 250000,
+    "transportFee": 1200000,
+    "labLibraryFee": 300000,
+    "discountScholarship": 0,
+    "totalFee": 6550000,
+    "paidAmount": 0,
+    "status": "PENDING",
+    "dueDate": "30 Nov 2026",
+    "transactions": [],
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "fee_demo_sec_10_a_diya",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "student_id": "demo_sec_10_a_diya",
+   "payload": {
+    "id": "fee_demo_sec_10_a_diya",
+    "studentId": "demo_sec_10_a_diya",
+    "studentName": "Diya Patel",
+    "classGrade": "10",
+    "division": "A",
+    "tuitionFee": 4800000,
+    "examFee": 250000,
+    "transportFee": 0,
+    "labLibraryFee": 300000,
+    "discountScholarship": 0,
+    "totalFee": 5350000,
+    "paidAmount": 5350000,
+    "status": "PAID",
+    "dueDate": "30 Nov 2026",
+    "transactions": [
+     {
+      "id": "txn_demo_sec_10_a_diya",
+      "amount": 5350000,
+      "method": "ONLINE",
+      "date": "15 Jul 2026",
+      "reference": "pay_demo_2"
+     }
+    ],
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "fee_demo_sec_10_a_vihaan",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "student_id": "demo_sec_10_a_vihaan",
+   "payload": {
+    "id": "fee_demo_sec_10_a_vihaan",
+    "studentId": "demo_sec_10_a_vihaan",
+    "studentName": "Vihaan Gupta",
+    "classGrade": "10",
+    "division": "A",
+    "tuitionFee": 4800000,
+    "examFee": 250000,
+    "transportFee": 0,
+    "labLibraryFee": 300000,
+    "discountScholarship": 500000,
+    "totalFee": 4850000,
+    "paidAmount": 2425000,
+    "status": "PARTIAL",
+    "dueDate": "30 Nov 2026",
+    "transactions": [
+     {
+      "id": "txn_demo_sec_10_a_vihaan",
+      "amount": 2425000,
+      "method": "ONLINE",
+      "date": "15 Jul 2026",
+      "reference": "pay_demo_3"
+     }
+    ],
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "fee_demo_sec_10_a_ananya",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "student_id": "demo_sec_10_a_ananya",
+   "payload": {
+    "id": "fee_demo_sec_10_a_ananya",
+    "studentId": "demo_sec_10_a_ananya",
+    "studentName": "Ananya Iyer",
+    "classGrade": "10",
+    "division": "A",
+    "tuitionFee": 4800000,
+    "examFee": 250000,
+    "transportFee": 1200000,
+    "labLibraryFee": 300000,
+    "discountScholarship": 0,
+    "totalFee": 6550000,
+    "paidAmount": 0,
+    "status": "PENDING",
+    "dueDate": "30 Nov 2026",
+    "transactions": [],
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "fee_demo_sec_10_a_kabir",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "student_id": "demo_sec_10_a_kabir",
+   "payload": {
+    "id": "fee_demo_sec_10_a_kabir",
+    "studentId": "demo_sec_10_a_kabir",
+    "studentName": "Kabir Mehta",
+    "classGrade": "10",
+    "division": "A",
+    "tuitionFee": 4800000,
+    "examFee": 250000,
+    "transportFee": 0,
+    "labLibraryFee": 300000,
+    "discountScholarship": 0,
+    "totalFee": 5350000,
+    "paidAmount": 4850000,
+    "status": "PARTIAL",
+    "dueDate": "30 Nov 2026",
+    "transactions": [
+     {
+      "id": "txn_demo_sec_10_a_kabir",
+      "amount": 4850000,
+      "method": "ONLINE",
+      "date": "15 Jul 2026",
+      "reference": "pay_demo_5"
+     }
+    ],
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "fee_demo_sec_10_a_myra",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_10_a",
+   "student_id": "demo_sec_10_a_myra",
+   "payload": {
+    "id": "fee_demo_sec_10_a_myra",
+    "studentId": "demo_sec_10_a_myra",
+    "studentName": "Myra Nair",
+    "classGrade": "10",
+    "division": "A",
+    "tuitionFee": 4800000,
+    "examFee": 250000,
+    "transportFee": 0,
+    "labLibraryFee": 300000,
+    "discountScholarship": 0,
+    "totalFee": 5350000,
+    "paidAmount": 0,
+    "status": "PENDING",
+    "dueDate": "30 Nov 2026",
+    "transactions": [],
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "fee_demo_sec_9_a_advait",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "student_id": "demo_sec_9_a_advait",
+   "payload": {
+    "id": "fee_demo_sec_9_a_advait",
+    "studentId": "demo_sec_9_a_advait",
+    "studentName": "Advait Kulkarni",
+    "classGrade": "9",
+    "division": "A",
+    "tuitionFee": 4500000,
+    "examFee": 250000,
+    "transportFee": 1200000,
+    "labLibraryFee": 200000,
+    "discountScholarship": 0,
+    "totalFee": 6150000,
+    "paidAmount": 6150000,
+    "status": "PAID",
+    "dueDate": "30 Nov 2026",
+    "transactions": [
+     {
+      "id": "txn_demo_sec_9_a_advait",
+      "amount": 6150000,
+      "method": "ONLINE",
+      "date": "15 Jul 2026",
+      "reference": "pay_demo_7"
+     }
+    ],
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "fee_demo_sec_9_a_ira",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "student_id": "demo_sec_9_a_ira",
+   "payload": {
+    "id": "fee_demo_sec_9_a_ira",
+    "studentId": "demo_sec_9_a_ira",
+    "studentName": "Ira Deshmukh",
+    "classGrade": "9",
+    "division": "A",
+    "tuitionFee": 4500000,
+    "examFee": 250000,
+    "transportFee": 0,
+    "labLibraryFee": 200000,
+    "discountScholarship": 500000,
+    "totalFee": 4450000,
+    "paidAmount": 2225000,
+    "status": "PARTIAL",
+    "dueDate": "30 Nov 2026",
+    "transactions": [
+     {
+      "id": "txn_demo_sec_9_a_ira",
+      "amount": 2225000,
+      "method": "ONLINE",
+      "date": "15 Jul 2026",
+      "reference": "pay_demo_8"
+     }
+    ],
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "fee_demo_sec_9_a_reyansh",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "student_id": "demo_sec_9_a_reyansh",
+   "payload": {
+    "id": "fee_demo_sec_9_a_reyansh",
+    "studentId": "demo_sec_9_a_reyansh",
+    "studentName": "Reyansh Joshi",
+    "classGrade": "9",
+    "division": "A",
+    "tuitionFee": 4500000,
+    "examFee": 250000,
+    "transportFee": 0,
+    "labLibraryFee": 200000,
+    "discountScholarship": 0,
+    "totalFee": 4950000,
+    "paidAmount": 0,
+    "status": "PENDING",
+    "dueDate": "30 Nov 2026",
+    "transactions": [],
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "fee_demo_sec_9_a_saanvi",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "student_id": "demo_sec_9_a_saanvi",
+   "payload": {
+    "id": "fee_demo_sec_9_a_saanvi",
+    "studentId": "demo_sec_9_a_saanvi",
+    "studentName": "Saanvi Bhatt",
+    "classGrade": "9",
+    "division": "A",
+    "tuitionFee": 4500000,
+    "examFee": 250000,
+    "transportFee": 1200000,
+    "labLibraryFee": 200000,
+    "discountScholarship": 0,
+    "totalFee": 6150000,
+    "paidAmount": 5650000,
+    "status": "PARTIAL",
+    "dueDate": "30 Nov 2026",
+    "transactions": [
+     {
+      "id": "txn_demo_sec_9_a_saanvi",
+      "amount": 5650000,
+      "method": "ONLINE",
+      "date": "15 Jul 2026",
+      "reference": "pay_demo_10"
+     }
+    ],
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "fee_demo_sec_9_a_arjun",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "student_id": "demo_sec_9_a_arjun",
+   "payload": {
+    "id": "fee_demo_sec_9_a_arjun",
+    "studentId": "demo_sec_9_a_arjun",
+    "studentName": "Arjun Nambiar",
+    "classGrade": "9",
+    "division": "A",
+    "tuitionFee": 4500000,
+    "examFee": 250000,
+    "transportFee": 0,
+    "labLibraryFee": 200000,
+    "discountScholarship": 0,
+    "totalFee": 4950000,
+    "paidAmount": 0,
+    "status": "PENDING",
+    "dueDate": "30 Nov 2026",
+    "transactions": [],
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
+   }
+  },
+  {
+   "id": "fee_demo_sec_9_a_zara",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "section_id": "sec_9_a",
+   "student_id": "demo_sec_9_a_zara",
+   "payload": {
+    "id": "fee_demo_sec_9_a_zara",
+    "studentId": "demo_sec_9_a_zara",
+    "studentName": "Zara Khan",
+    "classGrade": "9",
+    "division": "A",
+    "tuitionFee": 4500000,
+    "examFee": 250000,
+    "transportFee": 0,
+    "labLibraryFee": 200000,
+    "discountScholarship": 0,
+    "totalFee": 4950000,
+    "paidAmount": 4950000,
+    "status": "PAID",
+    "dueDate": "30 Nov 2026",
+    "transactions": [
+     {
+      "id": "txn_demo_sec_9_a_zara",
+      "amount": 4950000,
+      "method": "ONLINE",
+      "date": "15 Jul 2026",
+      "reference": "pay_demo_12"
+     }
+    ],
+    "schoolId": "revenex_demo",
+    "sessionId": "demo_2026"
    }
   }
  ],
@@ -1866,6 +2611,133 @@
    }
   }
  ],
+ "transport_vehicles": [
+  {
+   "id": "demo_veh_1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "payload": {
+    "vehicleNumber": "MH-12-DM-1001",
+    "registrationNumber": "MH12DM1001",
+    "makeModel": "Demo Bus 40",
+    "seatingCapacity": 40,
+    "insuranceExpiry": "2027-05-31",
+    "fitnessExpiry": "2027-04-30",
+    "status": "ACTIVE",
+    "notes": ""
+   }
+  },
+  {
+   "id": "demo_veh_2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "payload": {
+    "vehicleNumber": "MH-12-DM-1002",
+    "registrationNumber": "MH12DM1002",
+    "makeModel": "Demo Bus 35",
+    "seatingCapacity": 35,
+    "insuranceExpiry": "2027-06-30",
+    "fitnessExpiry": "2027-04-30",
+    "status": "ACTIVE",
+    "notes": ""
+   }
+  },
+  {
+   "id": "demo_veh_3",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "payload": {
+    "vehicleNumber": "MH-12-DM-1003",
+    "registrationNumber": "MH12DM1003",
+    "makeModel": "Demo Van 30",
+    "seatingCapacity": 30,
+    "insuranceExpiry": "2027-03-31",
+    "fitnessExpiry": "2027-02-28",
+    "status": "MAINTENANCE",
+    "notes": "Scheduled service"
+   }
+  }
+ ],
+ "transport_staff": [
+  {
+   "id": "demo_drv_1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "payload": {
+    "name": "Demo Driver One",
+    "staffRole": "DRIVER",
+    "phone": "+91 90000 00001",
+    "licenseNumber": "MH-DL-0001",
+    "licenseExpiry": "2028-01-31",
+    "status": "ACTIVE",
+    "notes": ""
+   }
+  },
+  {
+   "id": "demo_drv_2",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "payload": {
+    "name": "Demo Driver Two",
+    "staffRole": "DRIVER",
+    "phone": "+91 90000 00002",
+    "licenseNumber": "MH-DL-0002",
+    "licenseExpiry": "2027-11-30",
+    "status": "ACTIVE",
+    "notes": ""
+   }
+  },
+  {
+   "id": "demo_drv_3",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "payload": {
+    "name": "Demo Driver Three",
+    "staffRole": "DRIVER",
+    "phone": "+91 90000 00003",
+    "licenseNumber": "MH-DL-0003",
+    "licenseExpiry": "2027-09-30",
+    "status": "ACTIVE",
+    "notes": ""
+   }
+  },
+  {
+   "id": "demo_att_1",
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "payload": {
+    "name": "Demo Attendant One",
+    "staffRole": "ATTENDANT",
+    "phone": "+91 90000 00011",
+    "licenseNumber": "",
+    "licenseExpiry": null,
+    "status": "ACTIVE",
+    "notes": ""
+   }
+  }
+ ],
+ "transport_route_crew": [
+  {
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "route_id": "demo_route_1",
+   "vehicle_id": "demo_veh_1",
+   "driver_id": "demo_drv_1",
+   "attendant_id": "demo_att_1",
+   "assigned_by": "p1",
+   "assigned_at": "2026-11-02T06:30:00Z"
+  },
+  {
+   "school_id": "revenex_demo",
+   "session_id": "demo_2026",
+   "route_id": "demo_route_2",
+   "vehicle_id": "demo_veh_2",
+   "driver_id": "demo_drv_2",
+   "attendant_id": null,
+   "assigned_by": "p1",
+   "assigned_at": "2026-11-02T06:35:00Z"
+  }
+ ],
  "library_books": [
   {
    "id": "demo_book_1",
@@ -2050,5 +2922,7 @@
     "status": "HELD"
    }
   }
- ]
+ ],
+ "scholarship_procedures": [],
+ "scholarship_applications": []
 }

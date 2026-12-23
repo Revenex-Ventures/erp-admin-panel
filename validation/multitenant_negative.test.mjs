@@ -34,7 +34,7 @@ async function count(uid, table, school) {
   catch (e) { if (e.code === '42501') return 'denied'; throw e; }
 }
 for (const t of tables) {
-  for (const [uid, own, other] of [[A1, S1, S2], [A2, S2, S1], [T1, S1, S2], [T2, S2, S1], [P1, S1, S2], [P2, S2, S1]]) {
+  for (const [uid, _own, other] of [[A1, S1, S2], [A2, S2, S1], [T1, S1, S2], [T2, S2, S1], [P1, S1, S2], [P2, S2, S1]]) {
     const theirs = await count(uid, t, other);
     if (theirs === 'denied') { denied++; continue; }
     if (theirs !== 0) { leaks++; console.error(`FAIL: ${uid} can read ${theirs} ${t} rows of ${other}`); }

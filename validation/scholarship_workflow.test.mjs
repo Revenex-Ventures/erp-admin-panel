@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {startPg,IDS,SCHOOL} from './lib/pgharness.mjs';
+const db=await startPg();
+const run=(actor,sql,params=[],aal='aal2')=>db.asUser(actor,sql,params,{aal});
+try {
+ const fee=(await db.q('select * from public.fee_records where school_id=$1 limit 1',[SCHOOL]))[0];
+ const id=randomUUID();const request='select public.request_scholarship($1,$2,$3,$4,$5)';
+ const args=[id,fee.id,'Synthetic Merit',100,'Synthetic manual review'];
+ await assert.rejects(run(IDS.admin,request,args),{code:'42501'});
+ await assert.rejects(run(IDS.parent,'select public.configure_scholarship_procedure(true,$1)',['Synthetic denied']),{code:'42501'});
+ await assert.rejects(run(IDS.admin,'select public.configure_scholarship_procedure(true,$1)',['Synthetic denied'],'aal1'),{code:'42501'});
+ await run(IDS.admin,'select public.configure_scholarship_procedure(true,$1)',['Synthetic opt-in']);
+ const requests=await Promise.all([run(IDS.admin,request,args),run(IDS.admin,request,args)]);
+ assert.equal(requests[0][0].request_scholarship,id);assert.equal(requests[1][0].request_scholarship,id);
+ await assert.rejects(run(IDS.admin,request,[id,fee.id,'Changed request',100,args[4]]),{code:'23505'});
+ assert.deepEqual(await run(IDS.parent,'select id from public.scholarship_applications'),[]);
+ await assert.rejects(run(IDS.admin,'select public.review_scholarship($1,true,$2)',[id,'Synthetic self review']),{code:'42501'});
+ await assert.rejects(run(IDS.principal,'select public.award_scholarship($1,$2)',[id,'Synthetic premature award']),{code:'PT409'});
+ await run(IDS.principal,'select public.review_scholarship($1,true,$2)',[id,'Synthetic independent review']);
+ await assert.rejects(run(IDS.admin,'select public.award_scholarship($1,$2)',[id,'Synthetic self award']),{code:'42501'});
+ await assert.rejects(run(IDS.admin, "update public.fee_records set payload=jsonb_set(payload,'{scholarshipName}',to_jsonb('Bypass'::text)) where id=$1", [fee.id]), {code:'42501'});
+ const before=(await db.q('select payload from public.fee_records where id=$1',[fee.id]))[0].payload;
+ await run(IDS.principal,'select public.award_scholarship($1,$2)',[id,'Synthetic approved concession']);
+ await run(IDS.principal,'select public.award_scholarship($1,$2)',[id,'Synthetic retry']);
+ const after=(await db.q('select payload from public.fee_records where id=$1',[fee.id]))[0].payload;
+ assert.equal(after.totalFee,before.totalFee-100);assert.equal(after.paidAmount,before.paidAmount);assert.deepEqual(after.transactions,before.transactions);
+ assert.equal((await db.q('select status from public.scholarship_applications where id=$1',[id]))[0].status,'AWARDED');
+ const rejected=randomUUID();await run(IDS.admin,request,[rejected,fee.id,'Rejected application',100,'Synthetic request']);
+ await run(IDS.principal,'select public.review_scholarship($1,false,$2)',[rejected,'Synthetic rejection']);
+ await assert.rejects(run(IDS.principal,'select public.award_scholarship($1,$2)',[rejected,'Synthetic forbidden award']),{code:'PT409'});
+ console.log('PASS scholarship opt-in, roles/MFA, concurrent request replay, independent review, award replay, authoritative fee integrity and rejection');
+} finally {await db.stop();}

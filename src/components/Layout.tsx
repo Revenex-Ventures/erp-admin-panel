@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { MENUS, SHORTCUTS } from '../modules';
+import { startLiveSync } from '../api';
+import { emitLiveChange } from '../lib/live';
 
 const TITLES: Record<string, string> = {
   '/': 'Dashboard',
@@ -39,6 +41,9 @@ const TITLES: Record<string, string> = {
 
 export default function Layout() {
   const { profile, schoolName, sessionName, signOut } = useAuth();
+  const schoolId = profile?.school_id;
+  const sessionId = profile?.session_id;
+  useEffect(() => (schoolId && sessionId ? startLiveSync({ schoolId, sessionId }, emitLiveChange) : undefined), [schoolId, sessionId]);
   const loc = useLocation();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
@@ -118,9 +123,9 @@ export default function Layout() {
           <h1>{title}</h1>
           <div className="dateline">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
         </div>
-        <div className="content">
+        <main className="content">
           <Outlet />
-        </div>
+        </main>
       </div>
       </div>
     </div>

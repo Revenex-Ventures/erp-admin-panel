@@ -38,7 +38,7 @@ await rejectsWith(rpc(ADMIN, `select public.void_expense($1,'again')`, [created.
 check((await revs('expenses', created.id)).map((r) => r.action).join() === 'CREATE,UPDATE,VOID', 'history reads CREATE, UPDATE, VOID');
 const tot = (await rpc(ADMIN, `select public.expense_totals() as r`)).r;
 check(tot.session === 0 && tot.voided === 1 && tot.count === 0, 'totals exclude the voided expense');
-const live = await saveExp(ADMIN, null, exp({ amountPaise: 50000, date: new Date().toISOString().slice(0, 10) }));
+await saveExp(ADMIN, null, exp({ amountPaise: 50000, date: new Date().toISOString().slice(0, 10) }));
 const tot2 = (await rpc(ADMIN, `select public.expense_totals() as r`)).r;
 check(tot2.session === 50000 && tot2.month === 50000 && tot2.count === 1, 'totals count live expenses and the current month');
 await rejectsWith(rpc(IDS.teacher, `select public.expense_totals()`), '42501', 'teacher cannot read expense totals');

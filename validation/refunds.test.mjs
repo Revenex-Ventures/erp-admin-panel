@@ -1,0 +1,52 @@
+import { bootstrap, IDS, check, rejectsWith, finish } from './lib/harness.mjs';
+const { db, asUser } = await bootstrap();
+const q = async (sql, args = []) => (await db.query(sql, args)).rows;
+async function service(sql, args = []) {
+ await db.exec('begin; set local role service_role');
+ try { const result = await db.query(sql, args); await db.exec('commit'); return result.rows[0]?.r; }
+ catch (error) { await db.exec('rollback'); throw error; }
+}
+const order = await service("select public.reserve_razorpay_order_authorized('demo_fee',$1,'rzp_test_refunds','aal1') r", [IDS.parent]);
+await service("select public.bind_razorpay_order($1,'order_RefundCaptured') r", [order.id]);
+const receipt = await service("select public.settle_razorpay_payment($1,'pay_RefundCaptured',$2,'INR','captured',true) r", [order.id, order.amount]);
+const request = async (amount, id, actor = IDS.admin, aal = 'aal2') => (await asUser(actor, "select public.request_fee_refund($1,$2,'Controlled test refund',$3) r", [receipt.id, amount, id], { aal }))[0].r;
+const review = async (id, actor = IDS.principal) => (await asUser(actor, 'select public.review_fee_refund($1,true) r', [id]))[0].r;
+const claim = (id, aal = 'aal2') => service('select public.claim_fee_refund($1,$2,$3) r', [id, IDS.admin, aal]);
+const record = (row, status = 'processed', payment = 'pay_RefundCaptured') => service("select public.record_fee_refund($1,$2,$3,$4,'INR',$5) r", [row.id, 'rfnd_' + row.id.replace(/-/g, ''), payment, row.amount, status]);
+const paid = async () => Number((await q("select payload->>'paidAmount' n from public.fee_records where id='demo_fee'"))[0].n);
+const firstId = '10000000-0000-0000-0000-000000000001';
+const amount = Math.floor(order.amount / 4);
+await rejectsWith(request(amount, firstId, IDS.admin, 'aal1'), '42501', 'AAL1 admin cannot request refund');
+await rejectsWith(request(amount, firstId, IDS.parent), '42501', 'parent cannot mutate financial refunds');
+await rejectsWith(request(-1, firstId), '22023', 'negative refund is refused');
+const first = await request(amount, firstId);
+check((await request(amount, firstId)).id === first.id, 'duplicate request returns the same refund reference');
+await rejectsWith(request(amount + 1, firstId), '23514', 'reusing request id with a different amount fails');
+await rejectsWith(claim(first.id), '23514', 'provider execution requires approval');
+await rejectsWith(review(first.id, IDS.admin), '42501', 'requester cannot approve own refund');
+await review(first.id);
+const lookup = await service("select public.lookup_fee_refund($1,$2,'aal2') r", [first.id, IDS.admin]);
+check(lookup.status === 'APPROVED' && (await q('select status from public.fee_refunds where id=$1', [first.id]))[0].status === 'APPROVED', 'status lookup does not claim an approved refund');
+await rejectsWith(service("select public.lookup_fee_refund($1,$2,'aal2') r", [first.id, IDS.parent]), '42501', 'parent cannot use the administrator status lookup');
+await rejectsWith(claim(first.id, 'aal1'), '42501', 'service role cannot bypass executing admin assurance');
+await claim(first.id);
+await rejectsWith(record(first, 'processed', 'pay_Forged'), '23514', 'wrong provider payment cannot reverse a fee');
+await record(first, 'pending');
+check(await paid() === order.amount, 'provider-pending refund does not reverse payment credit');
+await record(first);
+check(await paid() === order.amount - amount, 'processed partial refund reverses exactly its amount');
+await record(first);
+check(await paid() === order.amount - amount, 'replayed provider event cannot reverse credit twice');
+check((await q("select count(*)::int n from public.audit_logs where action='REFUND_PROCESSED' and record_id=$1", [first.id]))[0].n === 1, 'processed refund has one authoritative audit event');
+await rejectsWith(request(order.amount, '10000000-0000-0000-0000-000000000002'), '23514', 'captured balance cannot be over-refunded');
+const remaining = await request(order.amount - amount, '10000000-0000-0000-0000-000000000003');
+await review(remaining.id); await claim(remaining.id); await record(remaining, 'failed');
+check(await paid() === order.amount - amount, 'failed refund leaves payment credit intact');
+const final = await request(order.amount - amount, '10000000-0000-0000-0000-000000000004');
+await review(final.id); await claim(final.id); await record(final);
+check(await paid() === 0, 'partial plus remaining refund reverses the full captured payment');
+check((await q("select payload->>'status' status from public.fee_records where id='demo_fee'"))[0].status === 'PENDING', 'refunding payment reopens the fee without waiving it');
+check((await asUser(IDS.parent, 'select count(*)::int n from public.fee_refunds'))[0].n === 3, 'payer reads its own refund history');
+await rejectsWith(asUser(IDS.parent, "update public.fee_refunds set status='PROCESSED'"), '42501', 'client cannot forge refund completion');
+await rejectsWith(asUser(IDS.admin, "select public.record_fee_refund($1,'rfnd_Forged','pay_RefundCaptured',1,'INR','processed')", [final.id]), '42501', 'even AAL2 admin cannot invoke provider confirmation directly');
+finish('refunds');

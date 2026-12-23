@@ -276,3 +276,63 @@ If Node reports `Fatal process out of memory: Zone` or `Array buffer allocation 
 4. Point `.env.local` at the project, `npm run build`, serve `dist`.
 5. First checks on staging: the PostgREST filter syntax listed above, document upload and signed URL, `inspect-document`, account creation, deactivated-login refusal, sign-in as the seeded demo users.
 6. Run the multi-school negative suite against real JWTs, then the Android cross-checks in `docs/ANDROID_COMPATIBILITY.md`.
+
+---
+
+# Round 3 (2026-12-10): authentication, browser workflows, live sync
+
+Details per file: `SESSION_CHANGES.md`. Summary of what changed and how it was verified.
+
+## Implemented
+- Google OAuth sign-in and TOTP MFA (enrol, challenge, route gate, `/auth/callback`), profile-less and non-admin accounts
+  signed out, `admin-accounts` requires `aal2`.
+- Live sync (Realtime + focus refetch) across all list screens.
+- Mock backend brought to parity with the SQL for auth, notices, leave, notifications, admissions finalisation,
+  account creation, storage and Realtime; persistent state.
+- Defects fixed: Timetable mixed classes; Calendar edit lost the reason; Documents delete failed (mock storage);
+  admission parent links dropped (mock); faculty created via mock had no teacher row; silent 200 for unknown RPCs;
+  unlabelled controls on Login, Attendance and Scholarship; no `<main>` landmark.
+
+## Page checklist (browser, mock backend, MFA on)
+
+| Page | Works | Persists after reload | Create / edit / archive | Related modules checked | Roles |
+| --- | --- | --- | --- | --- | --- |
+| Login / MFA / Google | yes | session + aal2 | enrol, challenge | - | admin, principal in; accountant, teacher, parent, no-profile out |
+| Dashboard | yes | yes | - | fee totals, pending leaves = backend | admin |
+| Admissions | yes | yes | draft → submit → review → approve → allocate → enrol | Students tab, Fees, Parent Links | admin |
+| Faculty | yes | yes | create, edit (reason), history, archive | login deactivated, section links removed | admin |
+| Accounts | yes | yes | create parent (linked), reset, deactivate, reactivate | Parent Links | admin |
+| Class Setup | yes | yes | class, section, rename, subject, timetable slot | Timetable | admin |
+| Timetable | yes (fixed) | yes | read-only by design | Class Setup | admin |
+| Attendance | yes | yes | mark + save register | Reports | admin |
+| Leave Management | yes | yes | approve, reject with remark | applicant inbox | admin; teacher cannot decide (SQL) |
+| Notices | yes | yes | publish, edit (version) | audience inboxes, Notifications | admin; teacher cannot publish (SQL) |
+| Notifications | yes | yes | mark read, mark all read | own rows only | per recipient |
+| Fees | yes | yes | adjust heads | Counter Billing balance; paid fields untouched | admin |
+| Scholarship | yes | yes | assign; below-paid refused | Counter Billing | admin |
+| Counter Billing | yes | yes | cash, cheque, clear | fee ledger balance | admin |
+| Receipts | yes | yes | read-only (gateway receipts) | - | admin |
+| Next Year Fees | yes | yes | copy, approve, withdraw, publish | fee records of 2027-28 | admin |
+| Expense | yes | yes | add, edit (reason), history | - | admin |
+| Library / Inventory / Transport / Calendar | yes | yes | add, edit (reason), history | - | admin |
+| PTA | yes | yes | member + meeting add, remove | - | admin |
+| Parent Links | yes | yes | via Admissions and Accounts | - | admin |
+| Documents | yes (fixed) | yes | upload, delete | - | admin |
+| Settings / School Info | yes | yes | profile, session dates, policy | School Info | admin |
+| Reports | yes | yes | read-only | matches attendance and fee rows | admin |
+| Activity Log | yes | yes | read-only | rows from notices, leave, accounts | admin |
+| Assignments, Exams & Marks, Study Materials | open with data, no errors | - | read-only by design (teacher app) | - | admin |
+| Modules | yes | - | - | - | - |
+
+Every route was also opened with zero console errors, zero failed requests and no horizontal overflow at 390 px.
+
+## Limits of this verification
+- All browser checks ran against the mock, not hosted Supabase. RLS, triggers and RPCs were verified separately
+  on PGlite and embedded PostgreSQL (15 suites). Hosted Auth (Google, MFA), Storage and Realtime are unverified until staging exists.
+- Plain PostgREST reads still accept an aal1 admin token (RLS does not check `aal`). Draft for the Android owner to review:
+  `create function erp_private.mfa_ok() returns boolean language sql stable as $$ select coalesce(auth.jwt()->>'aal','') = 'aal2'
+  or not exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('PRINCIPAL','ADMIN')) $$;`
+  then add `and erp_private.mfa_ok()` to staff write policies. Not applied.
+
+## Test results (end of round 3)
+lint 0 errors; build ok; Vitest 43/43; `test:db` 15/15; admin-accounts 23/23; Playwright 31/31.

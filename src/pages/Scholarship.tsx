@@ -1,3 +1,4 @@
+import ScholarshipWorkflow from '../components/ScholarshipWorkflow';
 import React, { useMemo, useState } from 'react';
 import { useAuth } from '../auth';
 import * as api from '../api';
@@ -9,6 +10,7 @@ export default function Scholarship() {
   const ctx = { schoolId: profile!.school_id, sessionId: profile!.session_id };
   const { data, error, loading, reload } = useAsync(() => api.listFeeRecords(ctx), [ctx.schoolId, ctx.sessionId]);
 
+  const [procedureEnabled, setProcedureEnabled] = useState<boolean | null>(null);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<FeeRecord | null>(null);
   const [form, setForm] = useState({ name: '', amount: '' });
@@ -70,6 +72,7 @@ export default function Scholarship() {
 
   return (
     <div>
+      <ScholarshipWorkflow ctx={ctx} actorId={profile!.id} fees={data} onAward={reload} onProcedure={setProcedureEnabled} />
       <div className="toolbar">
         <div className="muted" style={{ fontSize: 13 }}>
           Assign a named discount, such as Merit or Sibling, to a student's fees. The fee record updates right away, and a discount can never push the total below what the student has already paid.
@@ -97,7 +100,7 @@ export default function Scholarship() {
                   <td data-label="Scholarship">{(f.payload.discountScholarship ?? 0) > 0 ? (f.payload.scholarshipName || <span className="muted">Unnamed</span>) : <span className="muted">None</span>}</td>
                   <td className="amt" data-label="Discount" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{rupees(f.payload.discountScholarship ?? 0)}</td>
                   <td className="col-min" data-label="Net fees" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{rupees(f.payload.totalFee)}</td>
-                  <td className="sticky-action"><button className="btn" onClick={() => openEdit(f)}>{(f.payload.discountScholarship ?? 0) > 0 ? 'Edit' : 'Assign'}</button></td>
+                  <td className="sticky-action"><button className="btn" disabled={procedureEnabled !== false} onClick={() => openEdit(f)}>{(f.payload.discountScholarship ?? 0) > 0 ? 'Edit' : 'Assign'}</button></td>
                 </tr>
               ))}
             </tbody>
@@ -111,13 +114,13 @@ export default function Scholarship() {
             <div className="form-grid">
               <Field label="Scholarship name">
                 <input maxLength={80} placeholder="Merit, Sibling, Staff Ward…" value={form.name} list="scholarship-names" onChange={(e) => setForm({ ...form, name: e.target.value })} />
-                <datalist id="scholarship-names">
+              </Field>
+              <datalist id="scholarship-names">
                   <option value="Merit Scholarship" />
                   <option value="Sibling Discount" />
                   <option value="Staff Ward Concession" />
                   <option value="Sports Scholarship" />
                 </datalist>
-              </Field>
               <Field label="Discount (₹)"><input type="number" min="0" step="0.01" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></Field>
             </div>
             <p className="hint">Save with an amount of 0 to remove the discount.</p>

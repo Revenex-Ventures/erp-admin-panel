@@ -84,7 +84,7 @@ const phoneDup2 = (await call(ADMIN, `select public.find_admission_duplicates('A
 check(phoneDup2.length === 1, 'phone match ignores spaces and punctuation');
 
 // ---- 5. update and optimistic locking
-await rejectsWith(call(ADMIN, `select public.update_admission_application($1,$2::jsonb,$3)`, [app1.id, JSON.stringify({ remarks: 'stale' }), 7]), '40001', 'stale version is rejected (40001)');
+await rejectsWith(call(ADMIN, `select public.update_admission_application($1,$2::jsonb,$3)`, [app1.id, JSON.stringify({ remarks: 'stale' }), 7]), 'PT409', 'stale version returns a non-retrying HTTP conflict');
 const upd = (await call(ADMIN, `select public.update_admission_application($1,$2::jsonb,$3) as r`, [app1.id, JSON.stringify({ remarks: 'Sibling in school' }), 1])).r;
 check(upd.version === 2 && upd.remarks === 'Sibling in school' && upd.applicant.name === 'Ananya Verma', 'partial update keeps other fields and bumps the version');
 
@@ -158,7 +158,7 @@ check((await q(`select 1 from public.fee_records where student_id=$1`, [sid])).l
 check((await one(`select coalesce((select last_no from public.admission_counters where school_id=$1 and session_id=$2),0) n`, [SCHOOL, SESSION])).n === counterBefore, 'failed finalize did not consume an admission number');
 const still = await one(`select status, admission_number, student_id from public.admission_applications where id=$1`, [app1.id]);
 check(still.status === 'APPROVED' && still.admission_number === null && still.student_id === null, 'application is still APPROVED after a failed finalize');
-await rejectsWith(finalize(app1.id, 0, [], 999), '40001', 'finalize with a stale version is rejected');
+await rejectsWith(finalize(app1.id, 0, [], 999), 'PT409', 'finalize with a stale version is rejected');
 
 const done = await finalize(app1.id, 2500000, [IDS.parent], al.version);
 check(done.status === 'ENROLLED' && done.admission_number === 'RV-00001' && done.student_id === sid, `finalize enrolls the student with number ${done.admission_number}`);
@@ -192,7 +192,7 @@ check(Number((await one(`select count(distinct lower(admission_number)) c from p
 // ---- 11. drafts and documents
 const dr = await create(good('Delete Me'));
 await rejectsWith(call(X_ADMIN, `select public.delete_admission_draft($1,1)`, [dr.id]), 'P0002', "another school's admin cannot delete a draft");
-await rejectsWith(call(ADMIN, `select public.delete_admission_draft($1,9)`, [dr.id]), '40001', 'draft delete honours the version');
+await rejectsWith(call(ADMIN, `select public.delete_admission_draft($1,9)`, [dr.id]), 'PT409', 'draft delete honours the version');
 await call(ADMIN, `select public.delete_admission_draft($1,1)`, [dr.id]);
 check((await q(`select 1 from public.admission_applications where id=$1`, [dr.id])).length === 0, 'draft deleted');
 check((await q(`select 1 from public.audit_logs where table_name='admission_applications' and record_id=$1 and action='DELETE'`, [dr.id])).length === 1, 'draft deletion is audited');

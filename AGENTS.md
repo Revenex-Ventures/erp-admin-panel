@@ -85,7 +85,7 @@ erp-admin-panel/
 ```bash
 npm install
 npm run mock     # terminal 1: in-memory mock on http://localhost:9999
-npm run dev      # terminal 2: the panel; sign in with ANY email + password
+npm run dev      # terminal 2: the panel; sign in as principal@revenex.demo or admin@revenex.demo (any 6+ char password)
 ```
 
 `.env.local` for mock mode:

@@ -1,15 +1,19 @@
 import { useState } from 'react';
 import { useAuth } from '../auth';
 import * as api from '../api';
+import PrincipalRecovery from '../components/PrincipalRecovery';
 import { Card, Empty, ErrorBox, Field, Modal, Pill, Spinner, useAsync } from '../components/ui';
 import type { AdminAccountResult, Profile } from '../types';
 
-type CreatableRole = 'TEACHER' | 'ACCOUNTANT' | 'PARENT' | 'STUDENT';
+type CreatableRole = 'TEACHER' | 'CLASS_TEACHER' | 'ACCOUNTANT' | 'PARENT' | 'STUDENT' | 'LIBRARIAN' | 'TRANSPORT_MANAGER';
 const CREATABLE: { value: CreatableRole; label: string }[] = [
   { value: 'STUDENT', label: 'Student' },
   { value: 'TEACHER', label: 'Teacher' },
+  { value: 'CLASS_TEACHER', label: 'Class teacher' },
   { value: 'ACCOUNTANT', label: 'Accountant' },
   { value: 'PARENT', label: 'Parent' },
+  { value: 'LIBRARIAN', label: 'Librarian' },
+  { value: 'TRANSPORT_MANAGER', label: 'Transport manager' },
 ];
 
 function TempPasswordBox({ password, onDone }: { password: string; onDone: () => void }) {
@@ -45,7 +49,9 @@ export default function Accounts() {
     return { students, sections, classes, subjects };
   }, [ctx.schoolId, ctx.sessionId]);
 
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [delivery, setDelivery] = useState<'invite' | 'create'>('invite');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<CreatableRole>('TEACHER');
@@ -57,7 +63,9 @@ export default function Accounts() {
   const [phone, setPhone] = useState('');
   const [subjectText, setSubjectText] = useState('');
   const [sectionIds, setSectionIds] = useState<string[]>([]);
+  const [inviteTarget, setInviteTarget] = useState<Profile | null>(null);
   const [resetTarget, setResetTarget] = useState<Profile | null>(null);
+  const [resetMfaTarget, setResetMfaTarget] = useState<Profile | null>(null);
   const [deactivateTarget, setDeactivateTarget] = useState<Profile | null>(null);
   const [reactivateTarget, setReactivateTarget] = useState<Profile | null>(null);
   const [tempPassword, setTempPassword] = useState<string | null>(null);
@@ -78,7 +86,8 @@ export default function Accounts() {
       const r = await fn();
       if (!r.ok) { setActionError(r.error ?? 'Action failed'); return; }
       if (r.temporaryPassword) onTempPassword(r.temporaryPassword);
-      if (done) setNotice(done);
+      if (r.invited === false) setNotice('The account is saved. Email delivery could not be confirmed. Use Resend invitation to retry.');
+      else if (done) setNotice(r.loginId ? `${done} Login ID: ${r.loginId}` : done);
       close();
       reload();
     } catch (err) {
@@ -98,6 +107,7 @@ export default function Accounts() {
   const sq = studentQuery.trim().toLowerCase();
   const studentChoices = students.filter((s) => !sq || s.payload.name.toLowerCase().includes(sq) || s.payload.admissionNumber.toLowerCase().includes(sq)).slice(0, 50);
   const needsStudent = role === 'STUDENT';
+  const isTeacher = role === 'TEACHER' || role === 'CLASS_TEACHER';
   const valid = name.trim().length >= 3 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && (!needsStudent || !!studentId);
 
   async function create() {
@@ -105,14 +115,14 @@ export default function Accounts() {
       () => api.adminCreateAccount({
         action: 'create', role, name: name.trim(), email: email.trim(),
         studentId: studentId || undefined,
-        ...(role === 'TEACHER' ? {
+        ...(isTeacher ? {
           department: department.trim(), designation: designation.trim() || 'Teacher', qualification: qualification.trim(),
           phone: phone.trim(), subjects: subjectText.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 12), sectionIds,
         } : {}),
-      }),
+      }, delivery),
       (pw) => setTempPassword(pw),
-      () => { resetForm(); },
-      'Account created.',
+      () => { resetForm(); if (delivery === 'invite') setCreating(false); },
+      delivery === 'invite' ? 'Invitation requested. Ask the recipient to check their email.' : 'Account created.',
     );
   }
 
@@ -127,6 +137,9 @@ export default function Accounts() {
           </select>
         </Field>
         <div className="spacer" />
+        {profile?.role === 'ADMIN' && (
+          <button className="btn secondary" onClick={() => setRecoveryOpen(true)}>Principal MFA recovery</button>
+        )}
         <button className="btn primary" onClick={() => { setCreating(true); setActionError(null); setNotice(null); }}>New account</button>
       </div>
       <p className="muted" style={{ fontSize: 13 }}>
@@ -134,7 +147,7 @@ export default function Accounts() {
         access to the school app and its data immediately. Temporary passwords are shown once.
       </p>
       {notice && <p className="hint" role="status">{notice}</p>}
-      {actionError && !creating && !resetTarget && !deactivateTarget && !reactivateTarget && <ErrorBox message={actionError} />}
+      {actionError && !creating && !inviteTarget && !resetTarget && !resetMfaTarget && !deactivateTarget && !reactivateTarget && <ErrorBox message={actionError} />}
 
       <Card title={`Login accounts (${visible.length} shown, ${data.length} total, ${active} active)`}>
         {visible.length === 0 ? <Empty>No accounts match.</Empty> : (
@@ -157,7 +170,13 @@ export default function Accounts() {
                             <button className="btn secondary" onClick={() => { setReactivateTarget(p); setActionError(null); }}>Reactivate</button>
                           ) : (
                             <>
+                              {CREATABLE.some(({ value }) => value === p.role) && (
+                                <button className="btn secondary" onClick={() => { setInviteTarget(p); setActionError(null); }}>Resend invitation</button>
+                              )}
                               <button className="btn secondary" onClick={() => { setResetTarget(p); setActionError(null); }}>Reset password</button>
+                              {p.role === 'ADMIN' && (
+                                <button className="btn secondary" onClick={() => { setResetMfaTarget(p); setActionError(null); }}>Reset sign-in security</button>
+                              )}
                               <button className="btn secondary" onClick={() => { setDeactivateTarget(p); setActionError(null); }}>Deactivate</button>
                             </>
                           )}
@@ -171,6 +190,8 @@ export default function Accounts() {
           </table>
         )}
       </Card>
+
+      {recoveryOpen && <PrincipalRecovery profiles={data} actorId={profile!.id} onClose={() => setRecoveryOpen(false)} />}
 
       {creating && (
         <Modal title="New login account" onClose={() => { setCreating(false); setTempPassword(null); }} wide>
@@ -197,7 +218,7 @@ export default function Accounts() {
                 </>
               )}
 
-              {role === 'TEACHER' && (
+              {isTeacher && (
                 <>
                   <div className="grid-2">
                     <Field label="Department"><input value={department} onChange={(e) => setDepartment(e.target.value)} maxLength={80} /></Field>
@@ -214,17 +235,37 @@ export default function Accounts() {
                   </Field>
                 </>
               )}
+              <Field label="Account setup">
+                <select value={delivery} disabled={busy} onChange={(e) => setDelivery(e.target.value as typeof delivery)}>
+                  <option value="invite">Send email invitation</option>
+                  <option value="create">Create with a temporary password</option>
+                </select>
+              </Field>
               <p className="muted" style={{ fontSize: 12 }}>
-                The account is created for this school with a temporary password, shown once after creation.
-                The person should change it after the first sign-in. Forced password change is not enforced yet.
+                {delivery === 'invite'
+                  ? 'The recipient uses the link to set their own password.'
+                  : 'Share the one-time display of the temporary password directly. Ask the recipient to change it after signing in.'}
               </p>
               {actionError && <ErrorBox message={actionError} />}
               <div className="modal-actions">
                 <button className="btn secondary" onClick={() => setCreating(false)}>Cancel</button>
-                <button className="btn" disabled={busy || !valid} onClick={create}>{busy ? 'Creating...' : 'Create account'}</button>
+                <button className="btn" disabled={busy || !valid} onClick={create}>{busy ? 'Working…' : delivery === 'invite' ? 'Send invitation' : 'Create account'}</button>
               </div>
             </div>
           )}
+        </Modal>
+      )}
+
+      {inviteTarget && (
+        <Modal title="Resend invitation" onClose={() => { if (!busy) setInviteTarget(null); }}>
+          <p>Send a fresh invitation to {inviteTarget.email} if this account is still waiting for activation.</p>
+          {actionError && <ErrorBox message={actionError} />}
+          <div className="modal-actions">
+            <button className="btn secondary" disabled={busy} onClick={() => setInviteTarget(null)}>Cancel</button>
+            <button className="btn primary" disabled={busy} onClick={() => void run(
+              () => api.adminResendInvitation(inviteTarget.id), () => {}, () => setInviteTarget(null), 'Invitation requested.',
+            )}>{busy ? 'Requesting…' : 'Resend invitation'}</button>
+          </div>
         </Modal>
       )}
 
@@ -241,6 +282,22 @@ export default function Accounts() {
               </div>
             </div>
           )}
+        </Modal>
+      )}
+
+      {resetMfaTarget && (
+        <Modal title={`Reset sign-in security - ${resetMfaTarget.name}`} onClose={() => setResetMfaTarget(null)}>
+          <div>
+            <p>Remove every authenticator app registered for <strong>{resetMfaTarget.name}</strong> ({resetMfaTarget.email})?
+            Use this only when they lost the device holding their authenticator. They keep their password and will
+            set up a new authenticator at the next sign-in. This does not change their password.</p>
+            {actionError && <ErrorBox message={actionError} />}
+            <div className="modal-actions">
+              <button className="btn secondary" onClick={() => setResetMfaTarget(null)}>Cancel</button>
+              <button className="btn" disabled={busy}
+                onClick={() => run(() => api.adminResetMfa(resetMfaTarget.id), () => {}, () => setResetMfaTarget(null), 'Sign-in security reset. The account will set up a new authenticator at next sign-in.')}>{busy ? 'Resetting...' : 'Reset sign-in security'}</button>
+            </div>
+          </div>
         </Modal>
       )}
 

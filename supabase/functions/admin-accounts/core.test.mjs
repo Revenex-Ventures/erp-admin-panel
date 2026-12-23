@@ -6,6 +6,7 @@ import { handleAdminRequest } from './core.mjs';
 
 const ME = { id: '11111111-1111-1111-1111-111111111111', school_id: 'schoolA', session_id: 'sess1', role: 'PRINCIPAL', name: 'Principal A', email: 'p@a.test' };
 const OTHER = { id: '22222222-2222-2222-2222-222222222222', school_id: 'schoolA', session_id: 'sess1', role: 'TEACHER', name: 'Teach', email: 't@a.test' };
+const NEW = '33333333-3333-3333-3333-333333333333';
 
 function makeDeps(overrides = {}) {
   const calls = [];
@@ -18,8 +19,10 @@ function makeDeps(overrides = {}) {
       if (path.startsWith('/users?')) return { users: [{ id: ME.id }, { id: OTHER.id, banned_until: null }] };
       return {};
     },
-    db: async (path, method = 'GET', body) => {
-      calls.push({ kind: 'db', path, method, body });
+    db: async (path, method = 'GET', body, prefer) => {
+      calls.push({ kind: 'db', path, method, body, prefer });
+      if (path === 'rpc/reserve_account_request' || path === 'rpc/set_account_access' || path === 'rpc/principal_recovery_actor_allowed') return true;
+      if (path === 'rpc/principal_recovery_is_authority') return false;
       // PostgREST paths: single-row lookups start 'profiles?id=eq.<uuid>'; the
       // school-wide list starts 'profiles?school_id=eq.' (note: contains 'id=eq.').
       if (path.startsWith(`profiles?id=eq.${ME.id}`)) return [ME];
@@ -36,6 +39,9 @@ function makeDeps(overrides = {}) {
         if (path.includes('id=in.')) return [{ id: 'stu_1' }];
         return [{ id: 'stu_1', profile_id: null }];
       }
+      if (path.startsWith('students?') && method === 'PATCH' && path.includes('profile_id=is.null')) {
+        return [{ id: 'stu_1', profile_id: body.profile_id }];
+      }
       return method === 'GET' ? [] : {};
     },
     ...overrides,
@@ -43,7 +49,11 @@ function makeDeps(overrides = {}) {
   return { deps, calls };
 }
 
-function req(body, bearer = 'Bearer valid-token') {
+// Unsigned JWT-shaped bearer; signature checking is GoTrue's job (deps.authUser).
+const jwt = (claims) => `Bearer ${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig`;
+const AAL2 = jwt({ sub: ME.id, aal: 'aal2' });
+
+function req(body, bearer = AAL2) {
   return new Request('https://fn.test', {
     method: 'POST',
     headers: bearer ? { authorization: bearer, 'content-type': 'application/json' } : { 'content-type': 'application/json' },
@@ -55,6 +65,103 @@ test('rejects non-POST', async () => {
   const { deps } = makeDeps();
   const res = await handleAdminRequest(new Request('https://fn.test', { method: 'GET' }), deps);
   assert.equal(res.status, 405);
+});
+
+test('invitation provisions school links without returning a password', async () => {
+  const { deps, calls } = makeDeps();
+  deps.invite = async (email) => {
+    assert.equal(email, 'invited@example.test');
+    assert.ok(calls.some(call => call.path === 'parent_student_links' && call.method === 'POST'));
+    return { id: '33333333-3333-3333-3333-333333333333' };
+  };
+  const response = await handleAdminRequest(req({ action: 'invite', role: 'PARENT', name: 'Invited Parent', email: 'invited@example.test', student_ids: ['stu_1'] }), deps);
+  assert.equal(response.status, 200);
+  const body = await response.json(); assert.equal(body.invited, true); assert.equal(body.temporary_password, undefined);
+  assert.ok(calls.some(call => call.path === 'profiles' && call.method === 'POST'));
+  assert.ok(calls.some(call => call.path === 'parent_student_links' && call.method === 'POST'));
+  const created = calls.find(call => call.path === '/users' && call.method === 'POST');
+  assert.deepEqual(created.body, {
+    email: 'invited@example.test', email_confirm: false, app_metadata: { revenex_invitation: true },
+  });
+});
+
+test('invitation refuses cross-school links before invoking email delivery', async () => {
+  let sent = false;
+  const { deps } = makeDeps({ invite: async () => { sent = true; return {}; } });
+  const response = await handleAdminRequest(req({ action: 'invite', role: 'PARENT', name: 'Invited Parent', email: 'invited@example.test', student_ids: ['stu_foreign'] }), deps);
+  assert.equal(response.status, 400); assert.equal(sent, false);
+});
+
+test('student provisioning confirms the linked row and reports a concurrent claim', async () => {
+  const action = { action: 'create', role: 'STUDENT', name: 'Synthetic Student', email: 'student@example.test', student_id: 'stu_1' };
+  const { deps, calls } = makeDeps();
+  const linked = await handleAdminRequest(req(action), deps);
+  assert.equal(linked.status, 200);
+  assert.deepEqual((await linked.json()).linked, { student_id: 'stu_1' });
+  assert.ok(calls.some(call => call.path.includes('profile_id=is.null') && call.prefer === 'return=representation'));
+
+  calls.length = 0;
+  const original = deps.db;
+  deps.db = (path, ...args) => path.includes('profile_id=is.null') ? [] : original(path, ...args);
+  const conflict = await handleAdminRequest(req(action), deps);
+  assert.equal(conflict.status, 409);
+  assert.ok(calls.some(call => call.path.includes(`profile_id=eq.${NEW}`) && call.body?.profile_id === null));
+  assert.ok(calls.some(call => call.path === `/users/${NEW}` && call.method === 'DELETE'));
+  assert.ok(!calls.some(call => call.body?.action === 'create_account'));
+});
+
+test('unconfirmed delivery retains the provisioned profile and does not delete an Auth identity', async () => {
+  const { deps, calls } = makeDeps({ invite: async () => { throw new Error('provider timeout'); } });
+  const response = await handleAdminRequest(req({ action: 'invite', role: 'ACCOUNTANT', name: 'Office User', email: 'office@example.test' }), deps);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.invited, false);
+  assert.ok(result.user_id);
+  assert.ok(calls.some(call => call.path === 'profiles' && call.method === 'POST'));
+  assert.ok(!calls.some(call => call.method === 'DELETE'));
+  assert.ok(calls.some(call => call.body?.action === 'invitation_delivery_unconfirmed'));
+});
+
+test('a duplicate Auth identity cannot be invited, linked or deleted as part of provisioning', async () => {
+  let sent = false;
+  const { deps, calls } = makeDeps({
+    admin: async () => { throw new Error('existing Auth identity'); },
+    invite: async () => { sent = true; },
+  });
+  const response = await handleAdminRequest(req({ action: 'invite', role: 'ACCOUNTANT', name: 'Office User', email: 'office@example.test' }), deps);
+  assert.equal(response.status, 500);
+  assert.ok(!sent);
+  assert.ok(!calls.some(call => call.path === 'profiles' && call.method === 'POST'));
+  assert.ok(!calls.some(call => call.method === 'DELETE'));
+});
+
+test('resend uses identity and scope checks and never provisions a second account', async () => {
+  let sends = 0;
+  let identity = { id: OTHER.id, email: OTHER.email, app_metadata: { revenex_invitation: true } };
+  const { deps, calls } = makeDeps({
+    admin: async (path, method = 'GET') => {
+      assert.equal(path, `/users/${OTHER.id}`);
+      assert.equal(method, 'GET');
+      return identity;
+    },
+    invite: async (email) => {
+      assert.equal(email, OTHER.email);
+      sends++;
+      return identity;
+    },
+  });
+  const action = { action: 'resend_invitation', user_id: OTHER.id };
+  assert.equal((await handleAdminRequest(req({ ...action, user_id: '99999999-9999-9999-9999-999999999999' }), deps)).status, 404);
+  assert.equal((await handleAdminRequest(req(action, jwt({ sub: ME.id, aal: 'aal1' })), deps)).status, 403);
+  const response = await handleAdminRequest(req(action), deps);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).invited, true);
+  assert.ok(calls.some(call => call.body?.action === 'resend_invitation'));
+  identity = { ...identity, email_confirmed_at: '2026-12-13T12:00:00Z' };
+  assert.equal((await handleAdminRequest(req(action), deps)).status, 409);
+  identity = { ...identity, email: 'other@example.test' };
+  assert.equal((await handleAdminRequest(req(action), deps)).status, 409);
+  assert.equal(sends, 1);
 });
 
 test('rejects when server is not configured', async () => {
@@ -112,6 +219,10 @@ test('create teacher binds to caller school/session, links sections, audits', as
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.user_id, '33333333-3333-3333-3333-333333333333');
+  assert.match(body.login_id, /^T[A-F0-9]{24}$/);
+  const login = calls.find((c) => c.path === 'account_login_ids' && c.method === 'POST');
+  assert.equal(login.body.login_id, body.login_id);
+  assert.equal(login.body.school_id, 'schoolA');
   assert.ok(body.temporary_password.length >= 8);
   const profile = calls.find((c) => c.kind === 'db' && c.path === 'profiles' && c.method === 'POST');
   assert.equal(profile.body.school_id, 'schoolA');
@@ -138,7 +249,8 @@ test('create parent links the student within the caller scope', async () => {
 
 test('rolls back the auth user if the profile insert fails', async () => {
   const { deps, calls } = makeDeps({
-    db: async (path, method = 'GET', body) => {
+    db: async (path, method = 'GET') => {
+      if (path === 'rpc/reserve_account_request') return true;
       if (path.startsWith('profiles?')) return [ME];
       if (path.startsWith('audit_logs?')) return [];
       if (path === 'profiles' && method === 'POST') throw new Error('db down');
@@ -175,18 +287,20 @@ test('reset password and deactivate act on a same-school target and audit', asyn
   const ban = calls.filter((c) => c.kind === 'admin' && c.method === 'PUT').at(-1);
   assert.equal(ban.body.ban_duration, '876000h');
   const audits = calls.filter((c) => c.kind === 'db' && c.path === 'audit_logs' && c.method === 'POST');
-  assert.deepEqual(audits.map((a) => a.body.action), ['reset_password', 'deactivate_account']);
+  assert.deepEqual(audits.map((a) => a.body.action), ['reset_password']);
+  assert.ok(calls.some(call => call.path === 'rpc/set_account_access' && call.body.p_active === false));
 });
 
 test('rate limits after 100 account changes in an hour', async () => {
   const { deps } = makeDeps({
     db: async (path) => {
+      if (path === 'rpc/reserve_account_request') return false;
       if (path.startsWith('profiles?')) return [ME];
       if (path.startsWith('audit_logs?')) return Array.from({ length: 100 }, (_, i) => ({ id: `a${i}` }));
       return [];
     },
   });
-  const res = await handleAdminRequest(req({ action: 'list' }), deps);
+  const res = await handleAdminRequest(req({ action: 'reset_password', user_id: OTHER.id }), deps);
   assert.equal(res.status, 429);
 });
 
@@ -202,6 +316,8 @@ test('list returns same-school accounts with active flags only', async () => {
 test('set_active rejects deactivating the last active administrator', async () => {
   const { deps } = makeDeps({
     db: async (path, method = 'GET') => {
+      if (path === 'rpc/reserve_account_request' || path === 'rpc/set_account_access' || path === 'rpc/principal_recovery_actor_allowed') return true;
+      if (path === 'rpc/principal_recovery_is_authority') return false;
       if (path.startsWith(`profiles?id=eq.${ME.id}`)) return [ME];
       if (path.startsWith(`profiles?id=eq.${OTHER.id}`)) return [{ ...OTHER, role: 'ADMIN' }];
       if (path.startsWith('profiles?school_id=eq.schoolA&role=in.')) return []; // no other active admins
@@ -219,6 +335,8 @@ test('set_active rejects deactivating the last active administrator', async () =
 test('set_active allows deactivating an admin when another stays active', async () => {
   const { deps } = makeDeps({
     db: async (path, method = 'GET') => {
+      if (path === 'rpc/reserve_account_request' || path === 'rpc/set_account_access' || path === 'rpc/principal_recovery_actor_allowed') return true;
+      if (path === 'rpc/principal_recovery_is_authority') return false;
       if (path.startsWith(`profiles?id=eq.${ME.id}`)) return [ME];
       if (path.startsWith(`profiles?id=eq.${OTHER.id}`)) return [{ ...OTHER, role: 'ADMIN' }];
       if (path.startsWith('profiles?school_id=eq.schoolA&role=in.')) return [{ id: ME.id }]; // caller remains active
@@ -257,7 +375,7 @@ test('create rejects foreign or unknown students and sections without creating a
     assert.equal(res.status, 400, JSON.stringify(body));
   }
   assert.equal(calls.filter((c) => c.kind === 'admin' && c.method === 'POST').length, 0, 'no auth user created');
-  assert.equal(calls.filter((c) => c.kind === 'db' && c.method === 'POST').length, 0, 'no rows written');
+  assert.equal(calls.filter((c) => c.kind === 'db' && c.method === 'POST' && !c.path.startsWith('rpc/')).length, 0, 'no school records written');
 });
 
 test('create rejects linking a student who already has a login', async () => {
@@ -286,6 +404,7 @@ test('failure while linking undoes teacher, section and profile rows and the aut
       return {};
     },
     db: async (path, method = 'GET', body) => {
+      if (path === 'rpc/reserve_account_request') return true;
       calls.push({ kind: 'db', path, method, body });
       if (path.startsWith(`profiles?id=eq.${ME.id}`)) return [ME];
       if (path.startsWith('audit_logs?') && method === 'GET') return [];
@@ -300,7 +419,7 @@ test('failure while linking undoes teacher, section and profile rows and the aut
   }), deps);
   assert.equal(res.status, 500);
   const deletes = calls.filter((c) => c.kind === 'db' && c.method === 'DELETE').map((c) => c.path.split('?')[0]);
-  assert.deepEqual(deletes, ['section_teachers', 'teachers', 'profiles']);
+  assert.deepEqual(deletes, ['account_login_ids', 'section_teachers', 'teachers', 'profiles']);
   assert.ok(calls.find((c) => c.kind === 'admin' && c.method === 'DELETE'), 'auth user removed');
 });
 
@@ -317,8 +436,106 @@ test('reactivation lifts the ban and clears deactivated_at', async () => {
   assert.equal(res.status, 200);
   const put = calls.filter((c) => c.kind === 'admin' && c.method === 'PUT').at(-1);
   assert.equal(put.body.ban_duration, '0s');
-  const patch = calls.find((c) => c.kind === 'db' && c.method === 'PATCH');
-  assert.equal(patch.body.deactivated_at, null);
+  const transition = calls.find((c) => c.path === 'rpc/set_account_access');
+  assert.equal(transition.body.p_active, true);
+  assert.equal(transition.body.p_aal, 'aal2');
+});
+
+test('requires a two-step-verified token even if an old configuration tries to switch it off', async () => {
+  const { deps, calls } = makeDeps();
+  const r1 = await handleAdminRequest(req({ action: 'list' }, jwt({ sub: ME.id, aal: 'aal1' })), deps);
+  assert.equal(r1.status, 403);
+  assert.match((await r1.json()).message, /Two-step verification/);
+  assert.equal(calls.filter((c) => c.kind === 'admin').length, 0, 'no service-role call is made for an aal1 token');
+  const r2 = await handleAdminRequest(req({ action: 'list' }, 'Bearer not-a-jwt-at-all'), deps);
+  assert.equal(r2.status, 403);
+  const r3 = await handleAdminRequest(req({ action: 'list' }), deps);
+  assert.equal(r3.status, 200);
+  const off = makeDeps({ requireMfa: false });
+  const r4 = await handleAdminRequest(req({ action: 'list' }, jwt({ sub: ME.id, aal: 'aal1' })), off.deps);
+  assert.equal(r4.status, 403);
+});
+
+test('reset_mfa removes every authenticator for a same-school account and audits', async () => {
+  const factors = [{ id: 'factor-one', factor_type: 'totp' }, { id: 'factor-two', factor_type: 'totp' }];
+  const { deps, calls } = makeDeps({
+    admin: async (path, method = 'GET', body) => {
+      calls.push({ kind: 'admin', path, method, body });
+      if (path === `/users/${OTHER.id}/factors`) return factors;
+      return {};
+    },
+  });
+  const res = await handleAdminRequest(req({ action: 'reset_mfa', user_id: OTHER.id }), deps);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.removed_factors, 2);
+  const deletes = calls.filter((c) => c.kind === 'admin' && c.method === 'DELETE').map((c) => c.path);
+  assert.deepEqual(deletes, [`/users/${OTHER.id}/factors/factor-one`, `/users/${OTHER.id}/factors/factor-two`]);
   const audit = calls.find((c) => c.kind === 'db' && c.path === 'audit_logs' && c.method === 'POST');
-  assert.equal(audit.body.action, 'reactivate_account');
+  assert.equal(audit.body.action, 'reset_mfa');
+  assert.equal(audit.body.record_id, OTHER.id);
+});
+
+test('reset_mfa is a no-op with zero authenticators and still audits', async () => {
+  const { deps, calls } = makeDeps({
+    admin: async (path, method = 'GET', body) => {
+      calls.push({ kind: 'admin', path, method, body });
+      if (path === `/users/${OTHER.id}/factors`) return [];
+      return {};
+    },
+  });
+  const res = await handleAdminRequest(req({ action: 'reset_mfa', user_id: OTHER.id }), deps);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).removed_factors, 0);
+  assert.equal(calls.filter((c) => c.kind === 'admin' && c.method === 'DELETE').length, 0);
+  assert.ok(calls.some((c) => c.kind === 'db' && c.path === 'audit_logs' && c.method === 'POST'));
+});
+
+test('reset_mfa refuses a self-target and a foreign account', async () => {
+  const { deps } = makeDeps();
+  assert.equal((await handleAdminRequest(req({ action: 'reset_mfa', user_id: ME.id }), deps)).status, 409);
+  assert.equal((await handleAdminRequest(req({ action: 'reset_mfa', user_id: '99999999-9999-9999-9999-999999999999' }), deps)).status, 404);
+});
+
+test('failed compensation reports reconciliation instead of hiding an orphaned identity', async () => {
+ const { deps } = makeDeps();
+ const originalDb = deps.db;
+ deps.db = async (path, method, body) => {
+  if (path === 'profiles' && method === 'POST') throw new Error('profile setup failed');
+  return originalDb(path, method, body);
+ };
+ const originalAdmin = deps.admin;
+ deps.admin = async (path, method, body) => {
+  if (method === 'DELETE') throw new Error('private provider detail');
+  return originalAdmin(path, method, body);
+ };
+ const response = await handleAdminRequest(req({ action: 'create', role: 'TEACHER', name: 'Test Teacher', email: 'teacher@example.test' }), deps);
+ assert.equal(response.status, 503);
+ const text = await response.text(); assert.match(text, /reconcile/); assert.ok(!text.includes('private'));
+});
+
+test('recovery authorities cannot be taken over through ordinary school account administration', async () => {
+  const { deps } = makeDeps();
+  const original = deps.db;
+  deps.db = async (path, ...args) => {
+    if (path === 'rpc/principal_recovery_is_authority') return true;
+    if (path.startsWith(`profiles?id=eq.${OTHER.id}`)) return [{ ...OTHER, role: 'ADMIN' }];
+    return original(path, ...args);
+  };
+  deps.admin = async () => assert.fail('No administrative Auth operation may run');
+  for (const action of ['reset_password', 'reset_mfa', 'set_active']) {
+    const result = await handleAdminRequest(req({ action, user_id: OTHER.id,
+      ...(action === 'set_active' ? { active: false } : {}),
+    }), deps);
+    assert.equal(result.status, 403);
+  }
+});
+
+test('legacy reset cannot remove Principal authenticators', async () => {
+  const { deps } = makeDeps();
+  const original = deps.db;
+  deps.db = async (path, ...args) => path.startsWith(`profiles?id=eq.${OTHER.id}`)
+    ? [{ ...OTHER, role: 'PRINCIPAL' }] : original(path, ...args);
+  deps.admin = async () => assert.fail('Legacy reset must not call Auth for a Principal');
+  assert.equal((await handleAdminRequest(req({ action: 'reset_mfa', user_id: OTHER.id }), deps)).status, 403);
 });

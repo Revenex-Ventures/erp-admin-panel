@@ -4,14 +4,17 @@
 // the same database as validation/lib/harness.mjs, and hands out pooled clients.
 // Nothing here touches any real project. The server version is whatever the
 // package ships (PostgreSQL 19 beta at the time of writing), not Supabase's.
-import { readFile, readdir, mkdtemp, rm } from 'node:fs/promises';
+import { readFile, readdir, mkdtemp, rm, realpath } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, dirname, basename } from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import net from 'node:net';
 import pg from 'pg';
 import EmbeddedPostgres from 'embedded-postgres';
 import { androidDir, panelDir, IDS, SCHOOL, SESSION } from './harness.mjs';
+const execFileAsync = promisify(execFile);
 
 export { IDS, SCHOOL, SESSION };
 
@@ -40,7 +43,7 @@ export async function startPg({ adminUpTo, seed = true } = {}) {
   await server.start();
   await server.createDatabase('revenex');
   const url = `postgres://postgres:postgres@127.0.0.1:${port}/revenex`;
-  const pool = new pg.Pool({ connectionString: url, max: 24 });
+  const pool = new pg.Pool({ connectionString: url, max: 24, connectionTimeoutMillis: 10000, statement_timeout: 20000 });
   const admin = await pool.connect();
   try {
     await admin.query(`
@@ -70,12 +73,14 @@ export async function startPg({ adminUpTo, seed = true } = {}) {
   } finally { admin.release(); }
 
   // One call = one transaction on its own connection, acting as the given user.
-  async function asUser(userId, sql, params = []) {
+  async function asUser(userId, sql, params = [], opts = {}) {
+    const aal = opts.aal === undefined ? 'aal2' : opts.aal;
     const c = await pool.connect();
     try {
       await c.query('begin');
       await c.query('set local role authenticated');
       await c.query("select set_config('request.jwt.claim.sub', $1, true)", [userId]);
+      if (aal !== null) await c.query("select set_config('request.jwt.claim.aal', $1, true)", [aal]);
       const res = await c.query(sql, params);
       await c.query('commit');
       return res.rows;
@@ -86,9 +91,27 @@ export async function startPg({ adminUpTo, seed = true } = {}) {
   }
   const q = async (sql, params = []) => (await pool.query(sql, params)).rows;
   async function stop() {
+    // This is a newly created disposable cluster, never a shared or hosted DB.
+    const target = await realpath(dir);
+    const taskTempRoot = await realpath(tmpdir());
+    if (dirname(target) !== taskTempRoot || !basename(target).startsWith('revenex-pg-')) {
+      throw new Error('Refusing disposal outside the test-created temporary cluster');
+    }
     await pool.end().catch(() => {});
-    await server.stop().catch(() => {});
-    await rm(dir, { recursive: true, force: true }).catch(() => {});
+    if (process.platform === 'win32') {
+      // embedded-postgres uses taskkill + an exit listener on Windows. Repeated
+      // full runs exposed intermittent teardown hangs. Use the matching native
+      // pg_ctl with a bounded graceful stop for this exact temporary data dir.
+      const pgCtl = join(panelDir, 'node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe');
+      if (existsSync(join(target, 'data/postmaster.pid'))) {
+        await execFileAsync(pgCtl, ['stop', '-D', join(target, 'data'), '-m', 'fast', '-w', '-t', '10'],
+          { timeout: 15000, windowsHide: true, maxBuffer: 65536 });
+      }
+      server.process = undefined;
+    } else {
+      await server.stop();
+    }
+    await rm(target, { recursive: true, force: true });
   }
   return { pool, asUser, q, stop, url };
 }

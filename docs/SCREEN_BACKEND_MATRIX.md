@@ -1,5 +1,11 @@
 # Screen to backend matrix
 
+**Current acceptance:** [14 December handover](MANAGEMENT_HANDOVER_2026-12-14.md) distinguishes actual hosted browser/API/Android evidence from local tests. Accounts now uses a deployed verified service. Browser document inspection and signed download passed; complete configured exam publication, recovery, notices/leave and catalog/concession contracts also passed. Production Vercel routing/deployment and provider/device acceptance remain separate open items. Earlier pending-hosted notes below are historical.
+
+Current local coverage includes direct navigation and refresh for Admin, Parent, Accountant and account-link routes through `vercel.json`. Account creation confirms that a student login link saved. Initial school provisioning is an operator workflow. Hosted route coverage and persisted records remain pending. See [manual staging acceptance](MANUAL_STAGING_ACCEPTANCE.md).
+
+The Receipts screen now calls the canonical refund request and review RPCs and the TEST refund handler. Its reconciliation dialog reads the scoped exception report and exports the displayed rows. See [current acceptance evidence](BACKEND_PARITY.md) for the deployment and provider status.
+
 > **Update, end of round 2:** the gaps listed below for Faculty, Calendar, Library, Inventory, Expense, Transport, Structure (rename), Fees, Receipts, Activity, Parent Links, Accounts, Notifications, Documents, Reports and Settings have been closed; see `docs/IMPLEMENTATION_REPORT.md`. Those screens now use `listPage` (server paging) and the RPCs `save_expense`, `void_expense`, `save_catalog_record`, `delete_catalog_record`, `save_faculty_profile`, `set_teacher_sections`, `set_teacher_archived`, `rename_class`, `rename_section`, `link_parent_student`, `save_school_policy`. Still open: Transport student assignment, Timetable/Structure duplication, Exams, Assignments and Materials are read-only by design.
 
 Source: `src/App.tsx`, `src/api.ts` and `src/pages/*.tsx`. The api-function and table columns were extracted from the code. The "Gaps" column combines the 2026-12 audit with that extraction; gaps not re-checked line by line are marked as audit findings in the Phase 5 task for each screen. Items marked *(planned)* are scheduled in the master plan.
@@ -35,10 +41,18 @@ Source: `src/App.tsx`, `src/api.ts` and `src/pages/*.tsx`. The api-function and 
 | `/documents` | Documents | listFileMetadata, listStaffProfiles | file_metadata | No upload or download |
 | `/school` | School | getSchool, listClasses, listSections, listStudents, listTeachers | schools, classes, sections, students, teachers | Read-only summary |
 | `/reports` | Reports | list* for attendance, fees, marks, exams, assignments, students | several | No export, no date range |
-| `/accounts` | Accounts | adminCreateAccount, adminResetPassword, adminSetActive, listStaffProfiles | Edge Function `admin-accounts` | No reactivation UI; form omits `studentId`, `sectionIds`, teacher fields |
+| `/accounts` | Accounts, invitation and Principal MFA recovery | Invite, resend, manual provisioning, tenant role links, activation and independent recovery review | Edge Function `admin-accounts`, service-only recovery RPC and RLS | Provider delivery and hosted recovery pending |
+| `/onboarding` | School onboarding intake (`VITE_SCHOOL_ONBOARDING`, default off) | mySchoolOnboardingRequest, submitSchoolOnboarding | `school_onboarding_requests`, RPC `submit_school_onboarding` | Flag-gated local client and mock only; migration 45 unapplied; operator `--review`/`--activate` CLI local-only; UI exposure and hosted acceptance pending frontend-owner approval |
+| `/auth/forgot`, `/auth/account` | Password recovery and invitation acceptance | Supabase recovery email, one-time verification and password update in an isolated Auth client | Supabase Auth and signed `auth-email` hook | Local UI tests. Mailbox delivery and hosted acceptance pending |
 | `/activity` | Activity | listAuditLogs | audit_logs | No filters |
 | `/settings` | Settings | getSchool, getSchoolProfile, saveSchoolProfile, listSessions, updateSessionDates | school_profile, academic_sessions | No policy editor *(planned)* |
 
 ## Backend objects with no screen
 
 None of the `api.ts` exports is unused apart from the ones listed above as gaps. `feeDraftPreview` is now used by the publish/approve dialogs.
+
+| Route | Screen | Shared contract | Scope and status |
+| --- | --- | --- | --- |
+| `/parent` | Linked-child portal | Parent links, attendance, timetable, assignments, published marks, scoped receipts, managed attachments, route summary and inbox | Parent sign-in only. Local browser and SQL contracts covered. Hosted callbacks, storage and follow-up payment experience pending. |
+| `/accountant`, `/accountant/receipts` | Fee balances, receipts and reconciliation | Scoped fee and receipt queries, `fee_totals`, `receipt_totals` and payment exception report | Read-only. Export uses displayed authorized rows. Cash/cheque reporting UI remains separate. |
+| `/transport` | Student allocations | `transport_allocations`, `assign_student_transport`, `child_transport` | Admin/Principal AAL2 mutations and audited release/move. Real vehicle, driver and attendant lifecycle remains open. |

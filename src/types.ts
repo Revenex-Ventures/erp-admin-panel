@@ -142,7 +142,7 @@ export interface ParentStudentLink {
 }
 
 // Admin-accounts edge function actions (supabase/functions/admin-accounts).
-export type AccountRole = 'PRINCIPAL' | 'ADMIN' | 'ACCOUNTANT' | 'TEACHER' | 'CLASS_TEACHER' | 'PARENT' | 'STUDENT';
+export type AccountRole = ErpRole;
 export interface CreateAccountInput {
   action: 'create';
   role: AccountRole;
@@ -157,10 +157,43 @@ export interface CreateAccountInput {
   subjects?: string[];
   studentId?: string; // for PARENT accounts: link to this student
 }
+export interface SchoolOnboardingRequest {
+  id: string; requester_id: string;
+  school_id: string; school_name: string; session_id: string; session_name: string;
+  principal_name: string; principal_email: string; ownership_evidence: string;
+  state: 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'ACTIVATED';
+  version: number; decision_note: string;
+  decided_by: string | null; decided_at: string | null; activated_at: string | null;
+  created_at: string; updated_at: string;
+}
+export interface SchoolOnboardingInput {
+  schoolId: string; schoolName: string; sessionId: string; sessionName: string;
+  principalName: string; ownershipEvidence: string;
+}
+export interface SchoolOnboardingResult {
+  request_id: string; state: SchoolOnboardingRequest['state']; version: number;
+  created: boolean; idempotent?: boolean; reopened?: boolean;
+}
+export interface PrincipalRecoveryCase {
+  id: string;
+  target_id: string;
+  verifier_id: string;
+  approver_id: string | null;
+  evidence_ref: string;
+  state: 'PENDING' | 'REJECTED' | 'EXPIRED' | 'APPLYING' | 'COMPLETE';
+  expires_at: string;
+}
+
 export interface AdminAccountResult {
+  loginId?: string;
+  authority?: 'VERIFY' | 'APPROVE';
+  cases?: PrincipalRecoveryCase[];
+  state?: PrincipalRecoveryCase['state'];
   ok: boolean;
   userId?: string;
   temporaryPassword?: string;
+  removedFactors?: number;
+  invited?: boolean;
   error?: string;
 }
 
@@ -173,7 +206,7 @@ export interface SchoolEvent { id: string; school_id: string; session_id: string
 
 export interface StudyMaterialPayload {
   title?: string; subject?: string; classGrade?: string; chapter?: string;
-  teacherName?: string; uploadDate?: string; fileType?: string; fileSize?: string; description?: string;
+  teacherName?: string; uploadDate?: string; fileType?: string; fileSize?: string; description?: string; attachmentUrl?: string;
 }
 export interface StudyMaterial { id: string; school_id: string; session_id: string; section_id: string; payload: StudyMaterialPayload; }
 
@@ -205,10 +238,33 @@ export interface InventoryAsset { id: string; school_id: string; session_id: str
 
 export interface TransportPayload {
   routeNumber?: string; routeName?: string; vehicleNumber?: string; driverName?: string;
-  driverPhone?: string; totalCapacity?: number; assignedStudents?: number; stops?: string[];
+  driverPhone?: string; attendantName?: string | null; totalCapacity?: number; assignedStudents?: number; stops?: string[];
   pickupStartTime?: string; dropStartTime?: string; monthlyFare?: number;
 }
+export interface TransportAllocation {
+  student_id: string;
+  route_id: string;
+  assigned_at: string;
+}
 export interface TransportRoute { id: string; school_id: string; session_id: string; payload: TransportPayload; }
+
+export type VehicleStatus = 'ACTIVE' | 'MAINTENANCE' | 'RETIRED';
+export type TransportStaffRole = 'DRIVER' | 'ATTENDANT';
+export interface TransportVehiclePayload {
+  id?: string; schoolId?: string; vehicleNumber: string; registrationNumber?: string; makeModel?: string;
+  seatingCapacity: number; insuranceExpiry?: string | null; fitnessExpiry?: string | null;
+  status?: VehicleStatus; notes?: string;
+}
+export interface TransportVehicle { id: string; school_id: string; session_id: string; payload: TransportVehiclePayload; }
+export interface TransportStaffPayload {
+  id?: string; schoolId?: string; name: string; staffRole: TransportStaffRole; phone?: string;
+  licenseNumber?: string; licenseExpiry?: string | null; status?: 'ACTIVE' | 'INACTIVE'; notes?: string;
+}
+export interface TransportStaff { id: string; school_id: string; session_id: string; payload: TransportStaffPayload; }
+export interface TransportRouteCrew {
+  route_id: string; vehicle_id: string | null; driver_id: string | null; attendant_id: string | null;
+  assigned_by?: string | null; assigned_at?: string;
+}
 
 export interface LibraryPayload {
   id?: string; schoolId?: string;

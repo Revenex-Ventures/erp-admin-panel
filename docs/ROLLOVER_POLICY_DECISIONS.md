@@ -93,3 +93,5 @@ Whichever is chosen, the old session's fee records, receipts and payments must s
 
 ## What I need from you
 A named person at the pilot school who can answer sections 2, 3, 4 and 7, or written policies from the school. Until then none of these are built or assumed.
+
+The 13 December 2026 continuation used synthetic accounts for authentication tests. It received no real school decisions for rollover, promotion, retention, transfers or arrears. The decisions listed above still govern implementation of those workflows.

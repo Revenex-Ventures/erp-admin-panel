@@ -71,11 +71,13 @@ async function run() {
   const adminId = '00000000-0000-0000-0000-000000000007';
   const teacherId = '00000000-0000-0000-0000-000000000002';
 
-  async function asUser(userId, sql, params = []) {
+  async function asUser(userId, sql, params = [], opts = {}) {
+    const aal = opts.aal === undefined ? 'aal2' : opts.aal;
     await db.exec('begin');
     try {
       await db.exec('set local role authenticated');
       await db.query("select set_config('request.jwt.claim.sub', $1, true)", [userId]);
+      if (aal !== null) await db.query("select set_config('request.jwt.claim.aal', $1, true)", [aal]);
       const res = await db.query(sql, params);
       await db.exec('commit');
       return res.rows;

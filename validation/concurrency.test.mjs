@@ -42,7 +42,7 @@ try {
   const dupResults = await Promise.all(Array.from({ length: 6 }, () => finalize(dup)));
   const wins = dupResults.filter((r) => r.ok);
   check(wins.length === 1, `one of 6 simultaneous attempts on the same application won (${wins.length})`);
-  check(dupResults.filter((r) => !r.ok).every((r) => r.code === '40001' || r.code === '23514'), `the others were refused cleanly (${[...new Set(dupResults.filter((r) => !r.ok).map((r) => r.code))].join(', ')})`);
+  check(dupResults.filter((r) => !r.ok).every((r) => ['PT409','40001','23514'].includes(r.code)), `the others were refused cleanly (${[...new Set(dupResults.filter((r) => !r.ok).map((r) => r.code))].join(', ')})`);
   check((await q(`select count(*)::int c from public.students where id=$1`, ['stu_' + dup.id.replace(/-/g, '')]))[0].c === 1, 'only one student row exists for that application');
   check((await q(`select last_no from public.admission_counters where school_id=$1 and session_id=$2`, [SCHOOL, SESSION]))[0].last_no === N + 1, 'only one number was consumed');
 
@@ -99,6 +99,59 @@ try {
   check((await q(`select count(*)::int c from public.offline_fee_receipts where fee_id=$1 and client_request_id=$2`, [fee.id, cid]))[0].c === 1, 'six simultaneous retries with one client id created exactly one receipt');
   const paidAfter = Number((await q(`select payload->>'paidAmount' p from public.fee_records where id=$1`, [fee.id]))[0].p);
   check(paidAfter === paidBefore + 50000, `the balance moved once (${paidBefore} to ${paidAfter})`);
+
+  // Two administrators concurrently trying to deactivate each other must not
+  // strand the tenant. Recheck the actor after taking the per-school lock.
+  async function service(sql, params) {
+    const c = await db.pool.connect();
+    try {
+      await c.query('begin'); await c.query('set local role service_role');
+      const result = await c.query(sql, params); await c.query('commit');
+      return { ok: true, rows: result.rows };
+    } catch (error) { await c.query('rollback'); return { ok: false, code: error.code }; }
+    finally { c.release(); }
+  }
+  const reservations = await Promise.all(Array.from({ length: 8 }, () => service(
+    "select public.reserve_razorpay_order_authorized($1,$2,'rzp_test_race','aal1') r", [fee.id, IDS.parent])));
+  check(reservations.every(r => r.ok), 'eight concurrent online reservation retries succeed');
+  const reservation = reservations[0].rows[0].r;
+  check(new Set(reservations.map(r => r.rows[0].r.id)).size === 1 && reservations.filter(r => r.rows[0].r.new_reservation).length === 1, 'online reservation retries create exactly one pending order');
+  await service("select public.bind_razorpay_order($1,'order_Race')", [reservation.id]);
+  const settlements = await Promise.all(Array.from({ length: 8 }, () => service(
+    "select public.settle_razorpay_payment($1,'pay_Race',$2,'INR','captured',true) r", [reservation.id, reservation.amount])));
+  check(settlements.every(r => r.ok), 'eight concurrent captured-webhook retries return a receipt');
+  check((await q('select count(*)::int n from public.fee_payment_receipts where order_id=$1', [reservation.id]))[0].n === 1, 'concurrent webhook settlement creates one receipt');
+  check((await q('select count(*)::int n from public.payment_events where order_id=$1', [reservation.id]))[0].n === 1, 'concurrent webhook settlement creates one event ledger entry');
+  const finalFee = (await q('select payload from public.fee_records where id=$1', [fee.id]))[0].payload;
+  check(finalFee.paidAmount === finalFee.totalFee, 'concurrent online settlement credits exactly the remaining balance');
+  const capturedReceipt = (await q('select id from public.fee_payment_receipts where order_id=$1', [reservation.id]))[0].id;
+  const refundAmount = Math.floor(reservation.amount * 0.75);
+  const refundRace = await Promise.all([0, 1].map(i => call(
+    "select public.request_fee_refund($1,$2,'Concurrency test refund',$3::uuid) r", [capturedReceipt, refundAmount, `22222222-0000-0000-0000-00000000000${i}`])));
+  check(refundRace.filter(r => r.ok).length === 1 && refundRace.filter(r => !r.ok).every(r => r.code === '23514'), 'concurrent refund requests cannot over-reserve the captured payment');
+  const refund = refundRace.find(r => r.ok).rows[0].r;
+  await asUser(IDS.principal, 'select public.review_fee_refund($1,true)', [refund.id]);
+  await service("select public.claim_fee_refund($1,$2,'aal2')", [refund.id, IDS.admin]);
+  const refundReplays = await Promise.all(Array.from({ length: 8 }, () => service(
+    "select public.record_fee_refund($1,'rfnd_Race','pay_Race',$2,'INR','processed') r", [refund.id, refund.amount])));
+  check(refundReplays.every(r => r.ok), 'concurrent refund confirmation replays all return the same result');
+  check(Number((await q("select payload->>'paidAmount' n from public.fee_records where id=$1", [fee.id]))[0].n) === finalFee.totalFee - refundAmount, 'concurrent refund confirmations reverse credit exactly once');
+
+  await asUser(IDS.parent, "select public.register_push_device('race-device','ANDROID','com.revenex.erp','race-device-token-123456789012345')");
+  await q("insert into public.notifications(school_id,session_id,recipient_id,title,message,category) select $1,$2,$3,'School','Private text','SYSTEM' from generate_series(1,10)", [SCHOOL, SESSION, IDS.parent]);
+  const claims = await Promise.all(Array.from({ length: 4 }, () => service('select * from public.claim_push_deliveries(5)', [])));
+  check(claims.every(r => r.ok), 'four simultaneous dispatchers claim without SQL failures');
+  const deliveryIds = claims.flatMap(r => r.rows.map(row => row.delivery_id));
+  check(deliveryIds.length === 10 && new Set(deliveryIds).size === 10, 'parallel push claims give each delivery to exactly one worker');
+
+  const removals = await Promise.all([[IDS.admin, IDS.principal], [IDS.principal, IDS.admin]].map(
+    ([actor, target]) => service("select public.set_account_access($1,$2,false,'aal2')", [actor, target])));
+  check(removals.filter((r) => r.ok).length === 1, 'simultaneous mutual deactivation permits exactly one transition');
+  check((await q("select count(*)::int n from public.profiles where school_id=$1 and role in ('ADMIN','PRINCIPAL') and deactivated_at is null", [SCHOOL]))[0].n === 1, 'concurrent deactivation always preserves an active administrator');
+
+  const survivor = (await q("select id from public.profiles where school_id=$1 and role in ('ADMIN','PRINCIPAL') and deactivated_at is null", [SCHOOL]))[0].id;
+  const burst = await Promise.all(Array.from({ length: 110 }, () => service('select public.reserve_account_request($1) r', [survivor])));
+  check(burst.filter((r) => r.ok && r.rows[0].r === true).length === 100, '110 concurrent account requests consume exactly the 100-request quota');
 } finally {
   await db.stop();
 }

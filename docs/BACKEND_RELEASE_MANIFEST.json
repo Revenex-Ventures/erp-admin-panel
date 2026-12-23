@@ -1,0 +1,441 @@
+{
+  "created_at": "2026-12-13T16:54:30.492Z",
+  "state": "Uncommitted source; eight hosted Edge Functions reconciled; selected synthetic showcase workflows verified; provider/device/product acceptance pending; Vercel production explicitly held unchanged",
+  "apply_order": "Android base files first, then Admin canonical files, each in filename order; reconcile existing hosted definitions first",
+  "migration_count": 61,
+  "migrations": [
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610200001_schema_rls.sql",
+      "sha256": "241e542b657b97f1134f95343a08babbf6bb1c65ff5e468b207befd83f9949ca"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610200002_events_storage.sql",
+      "sha256": "8f60069f42fec7163af33b9956d98f51d511db2152e3ae1048dbaf81a4735daf"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610200003_document_access.sql",
+      "sha256": "8ab867a52c1075c568aadbeef7b09d7662e854e198cea4b0ac5fc60c6c8553b1"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610200004_integrity.sql",
+      "sha256": "5fda1ff3634a12230c2a8eebc02cbb167152202fcf19e5bc7b9bb3ec7db5c562"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610200005_student_privacy.sql",
+      "sha256": "ddfc3f1c8dd980c8dbc9f07671320fc00350872054ac5bbd6eb7c3400d3a4388"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610200006_razorpay_test_payments.sql",
+      "sha256": "3ab6074618322c87dd65e310858076a665021d31cdf8d9377fa3db128a821226"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610200007_action_workflows.sql",
+      "sha256": "131e4fc0d69010b9941b8e2267096bf0dfa2ce80cfc0198f8c6219d58478d618"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610210008_assistant_security.sql",
+      "sha256": "541ed3cdb5a9011d933cdc99a27773a26bf89d23fc90277231382da1420e5b0b"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610210009_result_notifications.sql",
+      "sha256": "2f9d52e84e47a8977929973cd4505b1e19cf330c308006c5ef6cbb37d0d71542"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610240010_staff_workflows.sql",
+      "sha256": "432e4323c89670ad794663ccb8ae85fd60910de32c6faeeb5fa2d43c2ea477b8"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610260011_result_publication_boundary.sql",
+      "sha256": "e81594af1b873a59f3a4432a06cf1a23b255b5fa3074a5e4b0f17992d62b4aa3"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610260012_assignment_submissions.sql",
+      "sha256": "0126b563c5aac3e6eb6ea30731a185cf8cbb1ff44376b2d15792c170deb9b29b"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610260013_assignment_publication.sql",
+      "sha256": "6442efbee1551136b5de987125d9fe54a9f1988674cddcce999a3e99cd7a125e"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610260014_mark_subject_scope.sql",
+      "sha256": "a946310b0f7b6cf017716562d7acebde32c3c6207e4a9f554cba4dbf75c13d33"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610260015_versioned_marks.sql",
+      "sha256": "c19a12e178e361ec9376121b1ef99613601e6e12bbccac3ec032d38fceed4203"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610260016_capability_probe.sql",
+      "sha256": "ca7e0b0448939c0c08966d6e29f9ed35e1351d36e65d6972ef6a89e0137777c1"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610260017_attendance_versions.sql",
+      "sha256": "7327ebdd19d332cb97b339c75fdbb004eba9b274eaaae62f9b98ff9f6c77cc0a"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610260018_targeted_notices.sql",
+      "sha256": "59bef05dda9555119cdfab99cbf33d6b550dff6789f2a9ba6b976ff6d90c3497"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610260019_leave_requests.sql",
+      "sha256": "0cd66e5a48f30a4c1f34a4a9771b0b9dc3ffc22b5d419c7d08de8019f4c636c8"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610300020_backend_integrity.sql",
+      "sha256": "5b768db2447355858a0e91f39ab6a49c9a5ca5dd62af9db7bdd35819e9c48d86"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610300021_attendance_reporting.sql",
+      "sha256": "9af24c1e8301f1de6c9472417e0f61866be714cec2e8c8cf23c558cf55956dbd"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610300022_result_batch_publication.sql",
+      "sha256": "a79a2693a131fac154735ddbd43b72357e1eb11da1dd93a6cad35e149f87c38a"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610300023_security_controls.sql",
+      "sha256": "d112a5d1a92e0111c7928850e309ff9cb836650a1b17c042d79425c59b6e8a33"
+    },
+    {
+      "repository": "android-base",
+      "path": "supabase/migrations/202610300024_document_inspection.sql",
+      "sha256": "d0cf6052ad84e537c9d451a14ec3cd3cb2a94d61cd2775fd226e9632b6220faa"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202611180009_admin_panel.sql",
+      "sha256": "201312b60ec21f20e0a3f57bbfa9d959fb6f85d97e8e5f453766e9757ff00615"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202611180010_counter_payments.sql",
+      "sha256": "9e617d9804f4349ad782da766f6c798ad0895faaf7bcfa0e89f9ec83aea89984"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202611180011_next_year_fees.sql",
+      "sha256": "44a63f19d9f5b61301e08d4932ef662cd27e944bb2776de21323457530a577b7"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202611180012_expenses.sql",
+      "sha256": "155ec30119513e5fa6a7d6d8904013416a183918bbf474dd258f6fcf9d488627"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202611180013_fee_record_integrity.sql",
+      "sha256": "1fdb626db4640a1a29b45f581ded546171dd1865d276e9d8370b595f3d8cd373"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202611180014_school_settings.sql",
+      "sha256": "18ba4d50dad5979e14f754c8b574e8d3747b61f69961a6a7b42b5bd129d31ad0"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202611180015_pta.sql",
+      "sha256": "4fda759862716ff2ac3b37cfd1245d91cf1d47b222edc4d6d1bf999e2327a93a"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202611180016_delete_audit.sql",
+      "sha256": "6df7d325df209d2dc52c310d5f80451e13e9241f41717ed485319006ca7b34df"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202611190017_admin_accounts.sql",
+      "sha256": "2f8b7b1a01d8d8d6138c211dfc621d38b267872d19705f2cd1260c50da85d54e"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202611200018_admin_hardening.sql",
+      "sha256": "9943fb4399bda3261bd32c5f7144160d4459b929f1121ce6d2275e3d18975a1c"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612010019_fee_publication_approval.sql",
+      "sha256": "9cf9dab9935e918d21133607d083a1fa47a6b998f156822ba7f1d114e1ba0627"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612010020_storage_and_indexes.sql",
+      "sha256": "dabad269a461224787684ca7a02c6fa5d2836834cd4b6546addcf10c9537466d"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612010021_admissions.sql",
+      "sha256": "207b74774875b528fd513321b8cd8bcb2e0f9a2095819921831545dc288ceaa0"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612010022_parent_links.sql",
+      "sha256": "36dcacaf6bed9a753920815933bec139c30ade9e6c328eb6569dac019b137eb3"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612010023_school_policy.sql",
+      "sha256": "f3c267348dd5e8d63c3ccd66fbf117bab7489f5e8aaf84da78077168febbe785"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612010024_records_and_faculty.sql",
+      "sha256": "374dd75d80ee4b232c8fe7903f22e9752704a7b19d0c0b717e3818ee51c76c02"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612100025_login_ids.sql",
+      "sha256": "7f180fbd213d1ddac97a41fe3b837096d0d0d6796d68c6246811fd3b6b6d5568"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612120026_payment_authorization.sql",
+      "sha256": "11b0a72180ab85793d541a4379bf1e63c49ad946253e55429fbe68cb36e6090e"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612120027_mfa_aal2_and_parent_login_ids.sql",
+      "sha256": "d0897d0f9afc48cf74563573eca11a85bbcbc29442b78e24c99759b9c63f2299"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612120028_push_devices_and_delivery.sql",
+      "sha256": "9f3aba46bf477aff3bf647665459158eae43a64e9568a02b61009ed2021693b3"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612130029_push_delivery_integrity.sql",
+      "sha256": "52904f947e1e19dc9251ed583a47f5ca14aadaf9aff52effa2324ecf7c02d87b"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612130030_payment_actor_assurance.sql",
+      "sha256": "d322d8df4e3cc099aee381227f44175b58a13fac26d325e3ff4bfd6d8647783a"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612130031_account_lifecycle.sql",
+      "sha256": "5313aad6ef45ecae712437c7ade7dc264f2c680740f6b859bc3d4490a8bef605"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612130032_payment_event_ledger.sql",
+      "sha256": "e777299567d4f558b3d4086618cdfc458db59eeec51524cb7a6ab92e908485f7"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612130033_test_refunds.sql",
+      "sha256": "ecac97617dd8880906bee443a6c11baf9fee2cc10819669b844080c4ffc17203"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612130034_refund_status_lookup.sql",
+      "sha256": "526d9b1747f1f3ae08c33a8e11c30705e5dc06304861563fa3a30660d0a90fa2"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612130035_session_date_assurance.sql",
+      "sha256": "3e8f23dc2af216e2cdad5fd92eb5565c5231c333170c928c554631723245169c"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612130036_principal_recovery.sql",
+      "sha256": "8093ef8c1e29b246b365d0723849d9001dc3d535dcddc74ba7a37c562d8aebb1"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612130037_role_portal_reports.sql",
+      "sha256": "08ce1b9767ec26a5c3cbf9c59af2515c08fc34a65d88d8567e0bbed283b95a39"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612130038_recovery_staff_write_guard.sql",
+      "sha256": "92a934462ded96ff793b30b85f7b20166187b05e00fc9606a2756affddae6a79"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612130039_student_transport_allocation.sql",
+      "sha256": "a4fd29eb6081214bbfd464892575e62454d5bbb030fb04168b5d041b9462d751"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612130040_operator_school_provisioning.sql",
+      "sha256": "c22c0972d7240fd937db89e5d1378d4a8e09ca13560e78a7a79e3a3158a3172d"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612140041_postgrest_conflicts.sql",
+      "sha256": "65b1e0558dd663e5f2baa4dfa42f063c1c8a068443e96857d246cdabaaae3c70"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612140042_transport_fleet_registry.sql",
+      "sha256": "07c202cd5058cc618f35dd805d3b43ea9536da8373bca7d6fec7344f13cbef31"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612140043_transport_fleet_consistency.sql",
+      "sha256": "f9a21d8ee586faa0a081f194fcf942fcf5b3e2aaef053bd8112dce616d4e29d8"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612140044_manual_scholarship_awards.sql",
+      "sha256": "d2f937767cb483b322d30b019f0b2395a6093a1f3cc9e1794cf0bec0a61689d3"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/migrations/202612150045_school_onboarding.sql",
+      "sha256": "1d8c8657e6f82dbaea03394cbeec8cd42c6f37e2b0670a55c46c8984b3800510"
+    }
+  ],
+  "functions": [
+    {
+      "repository": "android-legacy",
+      "path": "supabase/functions/inspect-document/core.mjs",
+      "sha256": "0e60dd8b6b960be525dc1f886aed77fa07098b2e4ce3f61f7053d801f76dfdba"
+    },
+    {
+      "repository": "android-legacy",
+      "path": "supabase/functions/inspect-document/index.ts",
+      "sha256": "b848093c4230e214e339902b6f06f86efffa584cd7a96195c4e05025be3e066a"
+    },
+    {
+      "repository": "android-legacy",
+      "path": "supabase/functions/razorpay-payments/core.mjs",
+      "sha256": "d3fe908a0f7fc2d7e1e433bffe23986d694c541ebd41a3aae0d66c4f42c8650d"
+    },
+    {
+      "repository": "android-legacy",
+      "path": "supabase/functions/razorpay-payments/index.ts",
+      "sha256": "f61e6ce8df4cdc4b3af79502175ca80ad47f064e1b798c2938a57ffd2f0d7e04"
+    },
+    {
+      "repository": "android-legacy",
+      "path": "supabase/functions/revenex-ai/core.mjs",
+      "sha256": "ac1c8c111d180c587bc1c1019c7812a1bbfda6bdd48829f834f6b62ad6cc9eb6"
+    },
+    {
+      "repository": "android-legacy",
+      "path": "supabase/functions/revenex-ai/index.ts",
+      "sha256": "1ab820974672172bc4d25901fd31bb9790905d119c794a1bbd5836ac8b8e308d"
+    },
+    {
+      "repository": "android-legacy",
+      "path": "supabase/functions/revenex-ai/prompt.md",
+      "sha256": "218c3b27becf81529b692c79b296a57a397fde49c8d715457d3c66354e4506ba"
+    },
+    {
+      "repository": "android-legacy",
+      "path": "supabase/functions/_shared/bounded-body.mjs",
+      "sha256": "078a36d5bc558cda4c10833421cde3a0efa560aa7d0530e21c7fb3066fac2780"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/functions/admin-accounts/core.mjs",
+      "sha256": "a0be602032a236432e62e6e344aee1c1957d2164bedd857757d6da052288ba32"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/functions/admin-accounts/index.ts",
+      "sha256": "3e3e98dc6738e07c36180ee465b95eb19ae854dc606184f362372ef48ddbcd5f"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/functions/auth-email/core.mjs",
+      "sha256": "247967639b9f04718889d378269c88be60a1def16164e751ef54f0fe8994ea3d"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/functions/auth-email/index.ts",
+      "sha256": "507d6bf8cae857ef6208a81f838c4c473fed21614623c9d8b51fa352f298a53a"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/functions/login-id/core.mjs",
+      "sha256": "1924cf8af13779b28f4c7f8e01b963af347df0f6f9128ddc8de31f91975fb7f9"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/functions/login-id/index.ts",
+      "sha256": "ef7ea61ce9582db2398c113aaf885e23716b0b8bbe2ca7e637d03de82dfdf1f2"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/functions/payment-refunds/core.mjs",
+      "sha256": "2ffca4f317e4678224899244bbdfca22b73869609c5c3aaf90fdf0a4fd213fdb"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/functions/payment-refunds/index.ts",
+      "sha256": "fdbe6d219c7c4dd2e47a53dfd446ab9fe9ef918a9c7255648c3054438b263a00"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/functions/push-dispatch/core.mjs",
+      "sha256": "8b36988c435cebef68c40cd08ae63606deab8045c66b4b657792e75ba7f924a6"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/functions/push-dispatch/index.ts",
+      "sha256": "172bfe3d7f9fcef29ddd56c7b62fdad28809098b0ae0465a8c0df4352b228a5c"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/functions/_shared/cors.mjs",
+      "sha256": "212fcc050ea8a604b51b1ed9d96d7c11db27da2555b1dc58ee2b1d4efc839e59"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/functions/_shared/http.mjs",
+      "sha256": "b86de9f2bbf04a28b1a6cfa89f46a0511bf672fadb56d3368e8e3b8fcf96e8e9"
+    },
+    {
+      "repository": "android-legacy",
+      "path": "supabase/functions/_shared/cors.mjs",
+      "sha256": "212fcc050ea8a604b51b1ed9d96d7c11db27da2555b1dc58ee2b1d4efc839e59"
+    },
+    {
+      "repository": "admin-canonical",
+      "path": "supabase/functions/push-dispatch/config.mjs",
+      "sha256": "04a8175f984bfd28ba77d9c268ea02cee78202cce848491584cfce337dd77e4b"
+    }
+  ],
+  "hosted_showcase_checkpoint": {
+    "project_ref": "nhaxnuaxyqkgnlkwpqkw",
+    "inventory_evidence": "test-results/showcase-edge-inventory-1797240168621.json",
+    "function_versions": {
+      "push-dispatch": 2,
+      "payment-refunds": 1,
+      "razorpay-payments": 20,
+      "login-id": 2,
+      "admin-accounts": 1,
+      "auth-email": 1,
+      "revenex-ai": 14,
+      "inspect-document": 17
+    },
+    "source_comparison_evidence": "test-results/showcase-edge-source-verified-1797239237501.json",
+    "preserved_remote_exception": "revenex-ai contains an additional provider adapter. Do not blanket-deploy the narrower local AI source without separately reconciling it."
+  }
+}

@@ -43,10 +43,10 @@ function toStorageDate(input: string): string | null {
   return `${String(day).padStart(2, '0')} ${MONTHS[month - 1]} ${m[3]}`;
 }
 
-function Toggle({ checked, onChange, label }: { checked: boolean; onChange: () => void; label?: string }) {
+function Toggle({ checked, onChange, label, ariaLabel }: { checked: boolean; onChange: () => void; label?: string; ariaLabel?: string }) {
   return (
     <label className="tgl-wrap">
-      <input type="checkbox" className="tgl-input" checked={checked} onChange={onChange} />
+      <input type="checkbox" className="tgl-input" checked={checked} onChange={onChange} aria-label={label ? undefined : ariaLabel} />
       <span className="tgl" />
       {label && <span className="tgl-label">{label}</span>}
     </label>
@@ -215,6 +215,7 @@ export default function Attendance() {
                   <span className="att-flabel">Date <span className="att-hint">(dd-mm-yyyy)</span></span>
                   <input
                     className="att-date"
+                    aria-label="Date (dd-mm-yyyy)"
                     value={dateInput}
                     onChange={(e) => { setDateInput(e.target.value); resetStatus(); }}
                   />
@@ -223,19 +224,19 @@ export default function Attendance() {
                 </div>
                 <div className="att-field">
                   <span className="att-flabel">Class</span>
-                  <select value={classId} onChange={(e) => { setClassId(e.target.value); resetStatus(); }}>
+                  <select aria-label="Class" value={classId} onChange={(e) => { setClassId(e.target.value); resetStatus(); }}>
                     {classOptions.map((c) => <option key={c.id} value={c.id}>{c.grade}</option>)}
                   </select>
                 </div>
                 <div className="att-field">
                   <span className="att-flabel">Division</span>
-                  <select value={sectionId} onChange={(e) => { setSectionId(e.target.value); resetStatus(); }}>
+                  <select aria-label="Division" value={sectionId} onChange={(e) => { setSectionId(e.target.value); resetStatus(); }}>
                     {sectionOptions.map((s) => <option key={s.id} value={s.id}>{s.division}</option>)}
                   </select>
                 </div>
                 <div className="att-field">
                   <span className="att-flabel">Sort order</span>
-                  <select value={sort} onChange={(e) => setSort(e.target.value as 'roll' | 'name')}>
+                  <select aria-label="Sort order" value={sort} onChange={(e) => setSort(e.target.value as 'roll' | 'name')}>
                     <option value="roll">Roll No</option>
                     <option value="name">Name</option>
                   </select>
@@ -274,7 +275,7 @@ export default function Attendance() {
                           <td className="att-c-roll">{s.payload.rollNumber ?? '-'}</td>
                           <td>
                             <div className="att-student">
-                              <Toggle checked={absent.has(s.id)} onChange={() => toggleOne(s.id)} />
+                              <Toggle checked={absent.has(s.id)} onChange={() => toggleOne(s.id)} ariaLabel={`Mark ${s.payload.name} absent`} />
                               <span className="att-name">{s.payload.name}</span>
                             </div>
                           </td>

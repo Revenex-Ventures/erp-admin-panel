@@ -1,4 +1,5 @@
 import React from 'react';
+import { onLiveChange } from '../lib/live';
 
 export function Card({ title, hint, children, actions }: {
   title?: string; hint?: string; children: React.ReactNode; actions?: React.ReactNode;
@@ -131,17 +132,36 @@ export function useAsync<T>(fn: () => Promise<T>, deps: React.DependencyList) {
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const latest = React.useRef(0);
+  const foreground = React.useRef(false);
   const reload = React.useCallback(() => {
     const mine = ++latest.current;
+    foreground.current = true;
     setLoading(true);
     setError(null);
     fn()
       .then((d) => { if (mine === latest.current) setData(d); })
       .catch((e: Error) => { if (mine === latest.current) setError(e.message); })
-      .finally(() => { if (mine === latest.current) setLoading(false); });
+      .finally(() => { if (mine === latest.current) { foreground.current = false; setLoading(false); } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   React.useEffect(reload, [reload]);
+  // Quiet refetch when school data changes elsewhere (Realtime or window focus).
+  // No loading flag, so open forms and dialogs are not unmounted; a failed quiet
+  // refetch keeps the data already on screen.
+  const fnRef = React.useRef(fn);
+  React.useEffect(() => { fnRef.current = fn; });
+  React.useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = onLiveChange(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (foreground.current) return;
+        const mine = ++latest.current;
+        fnRef.current().then((d) => { if (mine === latest.current) { setData(d); setError(null); } }).catch(() => {});
+      }, 300);
+    });
+    return () => { off(); clearTimeout(timer); };
+  }, []);
   return { data, error, loading, reload };
 }
 
