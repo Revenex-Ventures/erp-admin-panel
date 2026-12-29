@@ -29,6 +29,7 @@ const suites = [
   ['transport fleet registry (vehicles, crew)', ['validation/transport_fleet.test.mjs']],
   ['role portal reports and Realtime publication', ['validation/role_portals.test.mjs']],
   ['payment authorization: accountant read-only, multi-school test payments', ['validation/payment_authorization.test.mjs']],
+  ['linked-child online receipt reads (real PostgreSQL)', ['validation/payment_receipt_parent.test.mjs']],
   ['TEST refunds: approval, partial/full reversal, idempotency', ['validation/refunds.test.mjs']],
   ['MFA: aal2 required for privileged staff writes', ['validation/mfa_aal2.test.mjs']],
   ['Principal recovery authorization and state', ['validation/principal_recovery.test.mjs']],
