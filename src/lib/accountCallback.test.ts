@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { looksLikeAuthCallback, looksLikeAuthCallbackUrl, readAccountCallback } from './accountCallback';
+import { isAccountLinkLocation, looksLikeAuthCallback, looksLikeAuthCallbackUrl, readAccountCallback } from './accountCallback';
 
 const tokenHash = 'synthetic_account_link_token_hash';
 const accessToken = 'header.payload.signature';
@@ -85,4 +85,11 @@ it('detects callbacks in the query string for the portal-client guard', () => {
   expect(looksLikeAuthCallbackUrl(`?access_token=${accessToken}&type=invite`, '')).toBe(true);
   expect(looksLikeAuthCallbackUrl('', `#token_hash=${tokenHash}`)).toBe(true);
   expect(looksLikeAuthCallbackUrl('?tab=fees', '#pricing')).toBe(false);
+});
+it('Google callback sessions stay in portal auth and explicit recovery stays isolated', () => {
+  const location = { pathname: '/auth/callback/', search: '', hash: `#access_token=${accessToken}` };
+  expect(isAccountLinkLocation(location)).toBe(false);
+  expect(isAccountLinkLocation({ ...location, search: '?code=aaaaaaaaaaaaaaaaaaaa', hash: '' })).toBe(false);
+  expect(isAccountLinkLocation({ ...location, hash: `${location.hash}&type=recovery` })).toBe(true);
+  expect(isAccountLinkLocation({ ...location, pathname: '/auth/account', hash: '' })).toBe(true);
 });

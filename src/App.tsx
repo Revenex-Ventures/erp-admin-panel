@@ -39,7 +39,7 @@ import Pta from './pages/Pta';
 import ParentPortal from './pages/ParentPortal';
 import RolePortalLayout from './components/RolePortalLayout';
 import Onboarding from './pages/Onboarding';
-import { looksLikeAuthCallbackUrl } from './lib/accountCallback';
+import { isAccountLinkLocation, OAUTH_CALLBACK_PATH } from './lib/accountCallback';
 import { SCHOOL_ONBOARDING_ENABLED } from './lib/featureFlags';
 import type { ErpRole } from './types';
 
@@ -75,7 +75,7 @@ export default function App() {
   // Supabase's default invite/recovery template redirects to the site root with an implicit-flow
   // fragment. Intercept it before any route gate so the one-time session is not mistaken for a
   // signed-in portal account and the token is scrubbed by AccountLink.
-  const [authCallback] = React.useState(() => typeof window !== 'undefined' && looksLikeAuthCallbackUrl(window.location.search, window.location.hash));
+  const [authCallback] = React.useState(() => typeof window !== 'undefined' && isAccountLinkLocation(window.location));
   if (authCallback) {
     return (
       <BrowserRouter>
@@ -90,7 +90,7 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginRoute />} />
-          <Route path="/auth/callback" element={<LoginRoute />} />
+          <Route path={OAUTH_CALLBACK_PATH} element={<LoginRoute />} />
           <Route path="/auth/account" element={<AccountLink />} />
           <Route path="/auth/forgot" element={<RequestPasswordReset />} />
           <Route path="/onboarding" element={<OnboardingRoute />} />

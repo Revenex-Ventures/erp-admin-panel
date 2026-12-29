@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { ACCOUNT_PATH, looksLikeAuthCallbackUrl } from './lib/accountCallback';
+import { isAccountLinkLocation } from './lib/accountCallback';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
@@ -12,14 +12,13 @@ if (!url || !key) {
 // A one-time invite/recovery link must be consumed by the isolated account-link client, never the
 // portal client. If the portal client auto-detected the hash first it would replace the active
 // session and route the invited account into the wrong portal.
-const browserAuthCallback = typeof window !== 'undefined' && looksLikeAuthCallbackUrl(window.location.search, window.location.hash);
-const onAccountRoute = typeof window !== 'undefined' && window.location.pathname === ACCOUNT_PATH;
+const browserAccountLink = typeof window !== 'undefined' && isAccountLinkLocation(window.location);
 
 export const supabase = createClient(url ?? 'https://missing.supabase.co', key ?? 'missing-key', {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
-    detectSessionInUrl: typeof window === 'undefined' || (!browserAuthCallback && !onAccountRoute),
+    detectSessionInUrl: !browserAccountLink,
   },
 });
 

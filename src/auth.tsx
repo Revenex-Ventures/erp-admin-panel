@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
+import { OAUTH_CALLBACK_PATH } from './lib/accountCallback';
 import { SCHOOL_ONBOARDING_ENABLED } from './lib/featureFlags';
 import { requiresWebMfa } from './lib/webMfa';
 import type { Profile } from './types';
@@ -139,7 +140,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signInWithGoogle = useCallback(async () => {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
+      options: { redirectTo: `${window.location.origin}${OAUTH_CALLBACK_PATH}` },
     });
     return error ? error.message : null;
   }, []);

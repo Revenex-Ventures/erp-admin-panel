@@ -1,4 +1,5 @@
 export const ACCOUNT_PATH = '/auth/account';
+export const OAUTH_CALLBACK_PATH = '/auth/callback';
 
 /**
  * Supabase email links arrive in one of two shapes:
@@ -39,6 +40,19 @@ export function looksLikeAuthCallbackUrl(search: string, hash: string): boolean 
   const check = (value: string) => typeof value === 'string' && value.length >= 2 &&
     value.length <= MAX_HASH_LENGTH && (CALLBACK_PARAM.test(value) || CODE_PARAM.test(value));
   return check(search) || check(hash);
+}
+
+export function isAccountLinkLocation({ pathname, search, hash }: Pick<Location, 'pathname' | 'search' | 'hash'>): boolean {
+  const path = pathname.replace(/\/+$/, '');
+  if (path === ACCOUNT_PATH) return true;
+  if (!looksLikeAuthCallbackUrl(search, hash)) return false;
+  if (path !== OAUTH_CALLBACK_PATH) return true;
+  // The Google callback also carries a code or a session. Only explicitly identified email
+  // links belong to the ephemeral password-setup client on this route.
+  return [search, hash].some((value) => {
+    const params = new URLSearchParams(value.slice(1));
+    return params.has('token_hash') || params.getAll('type').some((type) => type === 'invite' || type === 'recovery');
+  });
 }
 
 export function readAccountCallback(hash: string, search = ''): AccountCallback | null {

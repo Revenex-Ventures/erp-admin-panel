@@ -8,14 +8,14 @@ test('implicit recovery callback at the site root shows the password form and is
   await page.goto(`/#access_token=${accessToken}&refresh_token=${refreshToken}&expires_in=3600&token_type=bearer&type=recovery`);
   await expect(page).toHaveURL(/\/auth\/account$/);
   await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
-  await expect(page.getByLabel('New password')).toBeVisible();
+  await expect(page.getByLabel('New password', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => `${window.location.search}${window.location.hash}`)).toBe('');
 });
 
 test('hosted recovery session shape with short refresh token shows the password form', async ({ page }) => {
   await page.goto('/auth/account#access_token=header.payload.signature&expires_at=1800000000&expires_in=3600&refresh_token=abc123DEF456&sb=1&token_type=bearer&type=recovery', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
-  await expect(page.getByLabel('New password')).toBeVisible();
+  await expect(page.getByLabel('New password', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.location.hash)).toBe('');
 });
 

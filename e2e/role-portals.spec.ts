@@ -2,17 +2,18 @@ import { expect, test } from '@playwright/test';
 import { passMfa } from './helpers';
 import type { Page } from '@playwright/test';
 
-async function signInAt(page: Page, email: string, path: string) {
+async function signInAt(page: Page, email: string, path: string, requiresMfa: boolean) {
   await page.goto('/login');
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Password', { exact: true }).fill('DemoPass123!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await passMfa(page, email);
+  if (requiresMfa) await passMfa(page, email);
   await expect(page).toHaveURL(new RegExp(`${path}$`));
+  if (!requiresMfa) await expect(page.getByLabel('Authenticator code')).toHaveCount(0);
 }
 
 test('Accountant reads only finance screens and cannot enter Admin routes', async ({ page }) => {
-  await signInAt(page, 'accounts@revenex.demo', '/accountant');
+  await signInAt(page, 'accounts@revenex.demo', '/accountant', true);
   await expect(page.getByRole('heading', { name: 'Accountant portal' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Adjust', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Export this page' })).toBeEnabled();
@@ -46,7 +47,7 @@ test('Parent uses only linked student IDs and is redirected away from finance an
     attendanceScopes.push(query.get('student_id') ?? '');
     await route.fulfill({ json: [], headers: { 'content-range': '*/0' } });
   });
-  await signInAt(page, 'parent@revenex.demo', '/parent');
+  await signInAt(page, 'parent@revenex.demo', '/parent', false);
   await expect(page.getByLabel('Child')).toHaveValue('child-a');
   await expect.poll(() => attendanceScopes.includes('eq.child-a')).toBe(true);
   await page.getByLabel('Child').selectOption('child-b');

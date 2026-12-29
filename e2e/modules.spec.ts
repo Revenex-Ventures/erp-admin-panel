@@ -309,7 +309,8 @@ test('accounts: create a parent login linked to a student, reset password, deact
   await dialog(page).getByLabel('Email (required)').fill(email);
   const student = dialog(page).getByLabel('Student', { exact: true });
   if (await student.count()) await student.selectOption({ index: 1 });
-  await dialog(page).getByRole('button', { name: /Create/ }).click();
+  await dialog(page).getByLabel('Account setup').selectOption('create');
+  await dialog(page).getByRole('button', { name: 'Create account', exact: true }).click();
   await expect(dialog(page).getByText(/Stub-Temp-1234|temporary password/i).first()).toBeVisible();
   await dialog(page).getByRole('button', { name: 'Done' }).click();
   const prof = (await rows(page, 'profiles')).find((p) => p.email === email)!;
