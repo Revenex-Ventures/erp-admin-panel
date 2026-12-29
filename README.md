@@ -1,5 +1,7 @@
 # Revenex ERP — School Admin Panel
 
+**Overnight recovery verification (30 December 2026):** See [MORNING_HANDOFF.md](docs/MORNING_HANDOFF.md), [BACKEND_IMPLEMENTATION_STATUS.md](docs/BACKEND_IMPLEMENTATION_STATUS.md), [ANDROID_ERP_INTEGRATION_MATRIX.md](docs/ANDROID_ERP_INTEGRATION_MATRIX.md), [SUPABASE_DEPLOYMENT_CHECKLIST.md](docs/SUPABASE_DEPLOYMENT_CHECKLIST.md), [PHYSICAL_DEVICE_TEST_CHECKLIST.md](docs/PHYSICAL_DEVICE_TEST_CHECKLIST.md), and [REVENEX_END_TO_END_VERIFICATION.md](REVENEX_END_TO_END_VERIFICATION.md). Fresh local runs passed ERP lint (0 errors, 16 warnings), build, Vitest (98/98), ERP Edge tests (106/106), and live cross-app checks (36/37; `revenex-ai` local bundle missing `prompt.md`).
+
 The [account deletion investigation](docs/ACCOUNT_DELETION_REVIEW_2026-12-17.md) documents the read-only review, shared record blockers and proposed deletion workflow. No hosted accounts were deleted.
 
 **Recovery acceptance, 15 December 2026.** The designated synthetic Gmail recovery link successfully set a password on the local account page, and the user signed in to the correct dashboard. Read-only hosted Auth metadata confirmed the later sign-in and consumed recovery token. The deployed Vercel app still serves an older bundle and returns 404 on direct account routes; production-domain acceptance awaits a separately approved deployment. Current status is recorded in [the execution checklist](docs/EXECUTION_CHECKLIST_2026-12-15.md).

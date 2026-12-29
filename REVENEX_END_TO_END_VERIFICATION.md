@@ -94,3 +94,19 @@ The onboarding candidate is the existing migration 45. Review and approve the po
 Migration 46 addresses the linked-child online receipt gap. Compare the actual hosted `payment_orders_read` policy to the reviewed source definition before any deployment. Apply this one policy change separately after approval, then check that a linked Parent and Student can see the same receipt while an unlinked, deactivated or cross-school account cannot. The verified rollback is a forward migration restoring the previous reviewed policy definition; do not delete orders or receipts.
 
 For app rollback, redeploy the previous verified commit and compatible Edge artifact. Preserve existing mobile installs and user data. For backend rollback, use a reviewed forward correction with verified backups, preserve the existing ledger and tenant records, and repeat the affected acceptance checks. No production deployment or real financial transaction was performed.
+
+## Overnight verification addendum (30 December 2026)
+
+Re-verified on Android `a265f80` and ERP `b0200d2` (both `codex/end-to-end-recovery`), with Isha's approved UI baseline (`7b6b795`) confirmed as an ancestor of Android `HEAD` and `origin/design/prelogin` having zero commits ahead of `7b6b795`.
+
+- **ERP `oxlint` / build:** PASS (0 errors, 16 warnings; `tsc -b && vite build` 3.86s).
+- **ERP Vitest (`--pool=threads --maxWorkers=1`):** PASS (19/19 files, 98/98 tests). Default forks pool timed out under WSL Docker load.
+- **ERP Edge Function tests:** PASS (106/106).
+- **Android Edge Function tests (Node):** PASS (76/76; `assistant-entrypoint.test.mjs` requires Deno, not installed on Windows host).
+- **Android Supabase PGlite SQL:** PASS (`rls.test.mjs`, `razorpay-edge.test.mjs` 25/25, sequential `--test-concurrency=1` 39/39). Parallel execution hit Wasm OOM.
+- **Android Python Supabase tests:** PASS (7/7).
+- **Android hygiene & APK boundary:** PASS (`check_secrets.py`, `check_docs.py`, `check_apk_boundary.py` on `app-debug.apk`).
+- **Android debug unit XML (`a265f80`):** 61 suites, 228 tests, 0 failures, 0 errors, 1 skipped (`HostedShowcaseAcceptanceTest`).
+- **Live cross-app sync (`revenex-acceptance-local`, `127.0.0.1:54321`):** 36/37 PASS, 1 FAIL. Verified 6-role Auth/profiles, token refresh, 5-role student roster read, 4-role fee ledger balance (`total=500000, paid=499900, pending=100, txSum=499900`), Accountant mutation denial (0 rows updated), Teacher fee/order isolation, Migration 46 `razorpay_orders` reads (Student & Parent), notice/leave denials (`42501`), `child_transport` RPC, Teacher↔Parent attendance sync & stale-version guard (`23514`), Storage anon denial (HTTP 400), Realtime publication (23 tables), and logout. **New confirmed finding:** `revenex-ai` returned HTTP 500 `WORKER_ERROR` on unauthenticated POST because `/var/tmp/sb-compile-edge-runtime/functions/revenex-ai/prompt.md` is missing from the local Edge Runtime bundle despite `static_files` in `supabase/config.toml`.
+
+See [MORNING_HANDOFF.md](docs/MORNING_HANDOFF.md), [BACKEND_IMPLEMENTATION_STATUS.md](docs/BACKEND_IMPLEMENTATION_STATUS.md), [ANDROID_ERP_INTEGRATION_MATRIX.md](docs/ANDROID_ERP_INTEGRATION_MATRIX.md), [SUPABASE_DEPLOYMENT_CHECKLIST.md](docs/SUPABASE_DEPLOYMENT_CHECKLIST.md), and [PHYSICAL_DEVICE_TEST_CHECKLIST.md](docs/PHYSICAL_DEVICE_TEST_CHECKLIST.md).
