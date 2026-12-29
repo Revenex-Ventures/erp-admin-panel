@@ -2,7 +2,7 @@
 // Android migrations, a synthetic seed user set, and every admin migration in
 // this repo. The Android repo is read-only; nothing is written to it.
 //
-// REVENEX_ANDROID_DIR overrides the default Android checkout path.
+// REVENEX_ANDROID_DIR overrides discovery of the sibling Android checkout.
 import { readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';
@@ -10,7 +10,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 export const panelDir = resolve(here, '..', '..');
-export const androidDir = process.env.REVENEX_ANDROID_DIR ?? 'D:/VS Code/Revenex Android';
+const androidSibling = resolve(panelDir, '..', 'REVENEX-Android-App');
+const legacySibling = resolve(panelDir, '..', 'Revenex Android');
+export const androidDir = process.env.REVENEX_ANDROID_DIR
+  ?? (existsSync(join(legacySibling, 'supabase/migrations')) && !existsSync(join(androidSibling, 'supabase/migrations'))
+    ? legacySibling
+    : androidSibling);
 
 export const IDS = {
   principal: '00000000-0000-0000-0000-000000000001',

@@ -1,5 +1,17 @@
 # Disposable Postgres validation (local, reproducible)
 
+Run `npm ci` in this repository and in the sibling `REVENEX-Android-App/supabase/tests` directory before running `npm run test:db`. The harness discovers the standard sibling checkout. Set `REVENEX_ANDROID_DIR` for other layouts.
+
+### Compare a saved operator inventory
+
+Run `node validation/compare-operator-inventory.mjs <saved-inventory.json>` after installing dependencies. It builds a disposable PostgreSQL database from both migration chains and compares catalog identities, function signatures, grants, and definition fingerprints with the saved inventory. The sanitized JSON under `test-results/` excludes the project reference and record digests. Catalog output can vary with PostgreSQL version or object owner. Review definition and grant differences before classifying them as deployment gaps. Edge deployment metadata can establish presence and gateway JWT configuration. Deployed source or a deployment attestation is required to establish code equivalence.
+
+### Isolated Supabase acceptance
+
+Use the `revenex-acceptance-local` Supabase CLI project with loopback-only ports 54321 (API), 54322 (PostgreSQL) and 54324 (Mailpit). Copy the Android and ERP migration files in filename order into the isolated CLI project's migration directory. Leave seed application disabled. Copy both repositories' Edge Functions into the isolated project, including their shared modules. Enable Auth TOTP enrollment and verification and set `LOGIN_ID_ENABLED=true` for the local Edge runtime. Use the exact local account callback URLs in Auth's redirect allowlist.
+
+Capture the local CLI's `supabase status -o env` output directly into the ignored file `.local/revenex-acceptance-local.env`. Run `node scripts/provision-local-acceptance.mjs` and then `node validation/local-acceptance.mjs`. The provisioner only accepts the dedicated loopback endpoints, generates unique role passwords in `.local/revenex-acceptance-accounts.json`, and submits an actual invitation to local Mailpit for the Parent fixture. The smoke test verifies real sign-ins, school membership, the local Login ID function and Mailpit receipt. Keep both local configuration files private. The Android Review variant and ERP Vite process consume only the local publishable key.
+
 `npm run test:db` is local-only validation against PGlite/disposable PostgreSQL with synthetic fixtures. It does not contact hosted Supabase. The explicitly named `showcase_*_acceptance.mjs`, `showcase_*inspect*.mjs` and `showcase_execute.mjs` tools are separate operator workflows that can contact the authorized showcase and require ignored local configuration; do not run every file in this folder as a glob.
 
 The canonical source now contains 57 migrations. The local full runner emits `test-results/backend-regression-*.json`. Windows temporary PostgreSQL disposal uses the matching native `pg_ctl`, bounded shutdown and verified temporary paths; it never targets a shared/hosted database. Hosted scripts and exact passing receipts are catalogued in [the management handover](../docs/MANAGEMENT_HANDOVER_2026-12-14.md). One-time recovery/publication fixtures retain their history and should not be blindly rerun after completion.

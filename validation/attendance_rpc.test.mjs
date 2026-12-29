@@ -13,10 +13,10 @@ import { readFile, readdir } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
+import { androidDir } from './lib/harness.mjs';
 
 const validationDir = fileURLToPath(new URL('.', import.meta.url));
 const panelDir = resolve(validationDir, '..');
-const androidDir = process.env.REVENEX_ANDROID_DIR ?? 'D:/VS Code/Revenex Android';
 const pgliteEntry = join(androidDir, 'supabase/tests/node_modules/@electric-sql/pglite/dist/index.js');
 const { PGlite } = await import(pathToFileURL(pgliteEntry).href);
 

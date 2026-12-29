@@ -25,6 +25,7 @@ dist-ssr
 
 # local real-database stack (embedded Postgres data, PostgREST binary, stored files)
 .local/
+supabase/.temp/
 
 # mock backend persisted state (synthetic demo data)
 mock/.state.json

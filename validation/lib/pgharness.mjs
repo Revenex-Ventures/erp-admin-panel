@@ -111,7 +111,7 @@ export async function startPg({ adminUpTo, seed = true } = {}) {
     } else {
       await server.stop();
     }
-    await rm(target, { recursive: true, force: true });
+  await rm(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
   return { pool, asUser, q, stop, url };
 }

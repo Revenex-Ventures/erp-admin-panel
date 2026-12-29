@@ -13,7 +13,7 @@
 // is printed. Input files must stay inside ignored .local.
 import assert from 'node:assert/strict';
 import {readFile,realpath} from 'node:fs/promises';
-import {resolve,relative,isAbsolute} from 'node:path';
+import {relative,isAbsolute} from 'node:path';
 import pg from 'pg';
 
 const USAGE = 'Use: node scripts/provision-school.mjs .local/INPUT.json [--apply] | .local/REVIEW.json --review [--apply] | .local/ACTIVATE.json --activate [--apply]';
@@ -58,7 +58,8 @@ if (mode === 'PROVISION') {
   }
 }
 
-process.loadEnvFile('.env.showcase.local');
+if (!process.env.SHOWCASE_DB_URL) process.loadEnvFile('.env.showcase.local');
+assert(process.env.SHOWCASE_DB_URL, 'Set SHOWCASE_DB_URL for the explicitly chosen database');
 const db = new pg.Client({connectionString: process.env.SHOWCASE_DB_URL, connectionTimeoutMillis: 15000});
 let stage = 'connect';
 try {
