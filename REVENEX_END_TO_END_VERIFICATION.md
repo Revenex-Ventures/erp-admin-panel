@@ -75,7 +75,7 @@ PASS in this table applies to the stated test layer. Physical and provider accep
 
 ## GitHub branches
 
-Both repositories use `codex/end-to-end-recovery`. Android recovery and acceptance commits include `4c01b91a`, `5b2896a` and `a265f80`. ERP integration, report and linked-child receipt commits include `88a262c2`, `f57a395a`, `25fcaea` and `8699a27`. The worktrees retain all original branches, stashes and recovery bundles. Remote access and push status must be verified using the requested Revenex GitHub Device Code identity; existing personal GitHub credentials remain untouched.
+Both repositories use `codex/end-to-end-recovery`. Android recovery and acceptance commits include `4c01b91a`, `5b2896a` and `a265f80`. ERP integration, report and linked-child receipt commits include `88a262c2`, `f57a395a`, `25fcaea`, `8699a27` and `3139cda`. The worktrees retain all original branches, stashes and recovery bundles. Git Credential Manager Device Code authorization selected `Prasanna-cyber77`; repository-specific namespaces and full-path credential lookup keep that token separate from existing personal credentials. GitHub API authenticated reads showed pull and push permission for both configured origins. Fetch and push dry runs passed without remote changes. GitHub API reports both origins as public (`private: false`), contrary to the expected private status. Actual branch pushes await confirmation of the destination.
 
 ## Deployment and rollback
 
