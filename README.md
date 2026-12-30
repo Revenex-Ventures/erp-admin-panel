@@ -402,3 +402,9 @@ Recovery and invitation password forms now have an eye control for each field, i
 For accounts with a verified authenticator, Supabase Auth can require AAL2 before updating a password even from a recovery link. The local account-link page now distinguishes this from an expired session and supports a TOTP challenge before saving. A lost authenticator still needs the audited school-admin reset path; repeated password emails cannot bypass it. Focused tests are 12/12 and the build passes. Hosted acceptance remains pending.
 
 The owner requested a new QR for the designated synthetic Admin after losing every authenticator. A project-owner Auth Admin API recovery removed that account's sole verified factor, wrote started/completed audit entries, and independently verified zero remaining factors. This action did not change the account password or any other Auth user. The owner must now complete a fresh password reset if needed, sign in, scan the newly offered QR and verify a code. Browser acceptance is pending; Vercel production remains unchanged.
+
+## Isolated Demo Acceptance
+
+The `revenex-acceptance-local` Docker/Supabase stack is reserved for synthetic demo accounts and uses the same local database for the Android acceptance app and ERP panel. The demo SQL overlay lives in `supabase/demo/isolated_demo_mode.sql`; apply it only to the isolated local stack after the reviewed base migrations. It is not in `supabase/migrations` and must not be applied to a hosted or production project.
+
+The clients require both a local acceptance configuration and the server-side `revenex_demo_mode()` marker to bypass demo MFA. Production MFA/AAL2 policy remains on the normal production configuration. See [the current final acceptance report](docs/REVENEX_FINAL_MASTER_RELEASE_REPORT.md) for verified results and blockers. Current ERP role gates remain: Principal/Admin, Parent and Accountant can use their ERP portals; Teacher/Student are Android roles.

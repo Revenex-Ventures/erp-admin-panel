@@ -35,7 +35,7 @@ The demo SQL overlay is kept in `supabase/demo/isolated_demo_mode.sql`, outside 
 
 ERP browser tests used the real local app at `http://127.0.0.1:3000/` and the same local Supabase database as Android. Login journeys completed for both login methods independently. Teacher and Student rejection is an existing ERP role restriction documented in `AGENTS.md`, not a failed credential check.
 
-The latest acceptance APK was installed with `adb install -r` at package `com.revenex.erp.acceptance`; this preserved existing app data and no app data was cleared. ADB device `f34bbd1222` was authorized; `adb reverse tcp:54321 tcp:54321` is active. APK: `D:\VS Code\REVENEX-Android-App\app\build\outputs\apk\review\app-review.apk`. Physical UI evidence: Teacher and Student dashboards opened. No fatal exception was found in the inspected recent Android log window. Principal MFA remains a blocker requiring a local acceptance build correction and retest.
+The latest acceptance APK was installed with `adb install -r` at package `com.revenex.erp.acceptance`; this preserved existing app data and no app data was cleared. ADB device `f34bbd1222` was authorized; `adb reverse tcp:54321 tcp:54321` is active. APK: `D:\VS Code\REVENEX-Android-App\app\build\outputs\apk\review\app-review.apk` (rebuilt 30 Dec 2026 22:20 local; SHA-256 `D902FA6A49185320D920B65785E61F4940CDBE3FEC0B592122DF738084C4B488`). Installed with `adb install -r`; existing app data was preserved. Physical UI evidence: Teacher and Student dashboards opened. No fatal exception was found in the inspected recent Android log window. Principal MFA remains a blocker requiring a local acceptance build correction and retest.
 
 ## Provider configuration and external blockers
 
