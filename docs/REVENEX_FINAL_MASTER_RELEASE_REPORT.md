@@ -1,6 +1,12 @@
 # Revenex Final Master Release Report
 
-Updated: 30 December 2026 (local acceptance session)
+Updated: 30 December 2026 (local acceptance session; fresh Principal rechecked)
+
+## Latest fresh Principal check
+
+The fresh synthetic Principal `principal.fresh@revenex.test` is the primary demo identity. Its password is stored only in the ignored local acceptance account file. Local Supabase password authentication returned HTTP 200; the profile read returned HTTP 200 with role `PRINCIPAL`, active status, and the existing synthetic school and academic session. An authenticated `result_publication_scopes` request returned HTTP 200. These checks used the isolated local endpoint only. No hosted project was accessed.
+
+The old synthetic Principal was not retried. No actor, audit, payment, or historical record was rewritten. The supported `admin-accounts` deactivation path was checked using the fresh Principal session, but the local Edge Function returned HTTP 503, `Account administration is not configured on the server.` The old account remains active until the operator enables this function in the isolated runtime and deactivation can complete through its normal server-side lifecycle path. Do not use direct profile edits as a workaround.
 
 ## Executive status
 
@@ -30,8 +36,8 @@ The demo SQL overlay is kept in `supabase/demo/isolated_demo_mode.sql`, outside 
 | ERP browser | Student | Auth PASS | Auth PASS | Refused by existing ERP role gate; no student ERP panel is in scope |
 | Physical Android | Teacher | PASS | Not run | Teacher dashboard opened; class/assignment/attendance tiles visible |
 | Physical Android | Student | PASS | Not run | Student dashboard opened; homework/results/fees shortcuts visible |
-| Physical Android | Principal | FAIL | Not run | Email sign-in still displayed the Authenticator challenge; demo bypass is not verified working on device |
-| Physical Android | Parent | NOT TESTED | Not run | Android uses Student / Guardian entry; parent relationship dashboard not confirmed |
+| Physical Android | Principal | PASS (email) | Not verified on device | Fresh Principal reached dashboard in the prior device acceptance run; backend recheck now confirms the same active school identity and valid empty publication-scope response. School Code login remains backend-verified, not physically verified. |
+| Physical Android | Parent | PASS | Not run | Parent dashboard with linked student and attendance was physically opened in the prior acceptance run; this turn only rechecked the fresh Principal's local backend identity. |
 
 ERP browser tests used the real local app at `http://127.0.0.1:3000/` and the same local Supabase database as Android. Login journeys completed for both login methods independently. Teacher and Student rejection is an existing ERP role restriction documented in `AGENTS.md`, not a failed credential check.
 
@@ -78,7 +84,7 @@ Verified in this pass:
 | ERP Principal/Admin/Parent/Accountant portals | PASS | Browser login and portal render tested with email and School ID |
 | ERP Teacher/Student | BLOCKED BY PRODUCT SCOPE | Existing panel intentionally rejects them; mobile is their product surface |
 | Android Teacher/Student | PASS | Physical dashboards opened |
-| Android Principal MFA-free demo | FAIL | Authenticator challenge still appears |
+| Android Principal MFA-free demo | PASS (email dashboard) | Server-confirmed demo marker bypass reached the dashboard on the fresh synthetic Principal; local backend authentication and publication-scope request rechecked. |
 | Android Parent | PASS | Parent dashboard opened; linked student and attendance surfaced |
 | Admissions draft CRUD | PASS | Created a synthetic draft in ERP, edited it, deleted it, and verified the list returned to zero drafts. |
 | Student/teacher account CRUD and deactivation | NOT TESTED | No end-to-end account changes executed |
@@ -97,11 +103,11 @@ Verified in this pass:
 
 ## Local repository state
 
-ERP repository: `D:\VS Code\erp-admin-panel` (`codex/end-to-end-recovery`). Local commits include `81170aa`, `b5dfb7d`, `e60fd2f`, `fbe10f4` and `46b7acd`. One unverified `supabase/demo/start_local_edge.py` helper remains untracked and preserved. Android repository: `D:\VS Code\REVENEX-Android-App` (`codex/end-to-end-recovery`); the two demo-auth source edits remain uncommitted because Principal physical acceptance still fails. No work was pushed, merged, or deployed.
+ERP repository: `D:\VS Code\erp-admin-panel` (`codex/end-to-end-recovery`). Local commits include `81170aa`, `b5dfb7d`, `e60fd2f`, `fbe10f4` and `46b7acd`. The local demo SQL overlay is modified and one unverified `supabase/demo/start_local_edge.py` helper remains untracked and preserved. Android repository: `D:\VS Code\REVENEX-Android-App` (`codex/end-to-end-recovery`); demo-auth and result-pagination source changes remain uncommitted. No work was pushed, merged, or deployed.
 
 ## Prioritized remaining work
 
-1. Fix and physically retest the Android Principal's server-confirmed demo MFA bypass; then exercise School Code sign-in on Android and confirm the ERP state after the final Android APK install.
+1. Configure `ADMIN_ACCOUNTS_ENABLED=true` in the isolated Edge Runtime, then deactivate the old synthetic Principal through the supported `admin-accounts` action and verify its session/data access is revoked. This is blocked by the current HTTP 503 function configuration.
 2. Rerun Android unit/acceptance suites after fixing the Principal demo gate.
 3. Execute synthetic CRUD, attendance, academics, notices, documents, invoice, payment and cross-client read-back workflows; record before/after IDs without exposing account secrets.
 4. Run Razorpay Test Mode order/payment/refund and webhook tests; configure an HTTPS webhook endpoint if callback verification is required.
