@@ -1,5 +1,9 @@
 # Revenex ERP — School Admin Panel
 
+## Current isolated acceptance status
+
+The active local demonstration identity is the fresh synthetic Principal `principal.fresh@revenex.test` in the isolated `revenex-acceptance-local` Supabase stack. Its password is stored only in the ignored local acceptance account file; never copy credentials into this README. The ERP browser and Android acceptance build use the same local database. The current evidence and scoped blockers are in [REVENEX_FINAL_OVERNIGHT_RELEASE_REPORT.md](docs/REVENEX_FINAL_OVERNIGHT_RELEASE_REPORT.md). Firebase push and QR attendance are excluded from the current demonstration scope. Production MFA policy and hosted data are not changed by the local demo overlay.
+
 **Codex master handover & physical acceptance (30 December 2026):** Start at [CODEX_MASTER_HANDOVER_REPORT.md](docs/CODEX_MASTER_HANDOVER_REPORT.md). See also [PHYSICAL_DEVICE_END_TO_END_REPORT.md](docs/PHYSICAL_DEVICE_END_TO_END_REPORT.md), [MORNING_HANDOFF.md](docs/MORNING_HANDOFF.md), [BACKEND_IMPLEMENTATION_STATUS.md](docs/BACKEND_IMPLEMENTATION_STATUS.md), [ANDROID_ERP_INTEGRATION_MATRIX.md](docs/ANDROID_ERP_INTEGRATION_MATRIX.md), [SUPABASE_DEPLOYMENT_CHECKLIST.md](docs/SUPABASE_DEPLOYMENT_CHECKLIST.md), [PHYSICAL_DEVICE_TEST_CHECKLIST.md](docs/PHYSICAL_DEVICE_TEST_CHECKLIST.md), and [REVENEX_END_TO_END_VERIFICATION.md](REVENEX_END_TO_END_VERIFICATION.md). Physical phone `f34bbd1222` passed **17/18** executed checks (0 FAIL, 1 MIUI `androidTest` cancel, **0 crashes/ANRs**): Student, Teacher, Parent, and Principal MFA verified live; `PD-07` `REFUNDED` row rebuilt & physically retested PASS; Deno `assistant-entrypoint.test.mjs` PASS (1/1); live cross-app sync **37/37 PASS**.
 
 The [account deletion investigation](docs/ACCOUNT_DELETION_REVIEW_2026-12-17.md) documents the read-only review, shared record blockers and proposed deletion workflow. No hosted accounts were deleted.

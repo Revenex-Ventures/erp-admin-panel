@@ -1,12 +1,14 @@
 # Revenex Final Master Release Report
 
+> **Superseded for current acceptance:** use [REVENEX_FINAL_OVERNIGHT_RELEASE_REPORT.md](REVENEX_FINAL_OVERNIGHT_RELEASE_REPORT.md) for the fresh Principal, current demo scope, and rerun results. The dated sections below preserve the earlier 30 December snapshot and should not be read as the latest verdict.
+
 Updated: 30 December 2026 (local acceptance session; fresh Principal rechecked)
 
 ## Latest fresh Principal check
 
-The fresh synthetic Principal `principal.fresh@revenex.test` is the primary demo identity. Its password is stored only in the ignored local acceptance account file. Local Supabase password authentication returned HTTP 200; the profile read returned HTTP 200 with role `PRINCIPAL`, active status, and the existing synthetic school and academic session. An authenticated `result_publication_scopes` request returned HTTP 200. These checks used the isolated local endpoint only. No hosted project was accessed.
+The fresh synthetic Principal `principal.fresh@revenex.test` is the primary demo identity. Its password is stored only in the ignored local acceptance account file. Local Supabase password authentication returned HTTP 200; the profile read returned HTTP 200 with role `PRINCIPAL`, active status, and the existing synthetic school and academic session. An authenticated read of all 24 Android dashboard snapshot tables succeeded: 22 returned HTTP 200 and attendance/audit logs returned HTTP 206 with valid `Content-Range` paging. `result_publication_scopes` returned HTTP 200. These checks used the isolated local endpoint only. No hosted project was accessed.
 
-The old synthetic Principal was not retried. No actor, audit, payment, or historical record was rewritten. The supported `admin-accounts` deactivation path was checked using the fresh Principal session, but the local Edge Function returned HTTP 503, `Account administration is not configured on the server.` The old account remains active until the operator enables this function in the isolated runtime and deactivation can complete through its normal server-side lifecycle path. Do not use direct profile edits as a workaround.
+The old synthetic Principal was not retried. No actor, audit, payment, or historical record was rewritten. A supported `admin-accounts` deactivation check using the fresh Principal session returned HTTP 503, `Account administration is not configured on the server.` The owner's later overnight instruction is to leave the old synthetic account unchanged, so deactivation is out of the current scope and no runtime enablement is needed for this task. Do not use direct profile edits as a workaround.
 
 ## Executive status
 

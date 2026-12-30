@@ -44,6 +44,16 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function erp_private.demo_password_staff() from public, anon, authenticated, service_role;
 
+-- The final MFA hardening migration also gates context_ok() behind an AAL2
+-- recovery check. Permit only the same isolated, active synthetic staff account
+-- through that helper; tenant and session equality checks remain mandatory.
+create or replace function erp_private.context_ok(s text, a text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select (erp_private.principal_recovery_access() or erp_private.demo_password_staff())
+    and exists (select 1 from public.profiles p where p.id = auth.uid()
+      and p.deactivated_at is null and p.school_id = s and p.session_id = a)
+$$;
+
 -- Local policy exception. The signed GoTrue JWT remains aal1; no token is forged.
 -- Production's erp_private.aal2() definition remains in the canonical migrations.
 create or replace function erp_private.aal2() returns boolean
