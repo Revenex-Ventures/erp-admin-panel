@@ -97,12 +97,12 @@ Verified in this pass:
 
 ## Local repository state
 
-ERP repository: `D:\VS Code\erp-admin-panel` (`codex/end-to-end-recovery`). Android repository: `D:\VS Code\REVENEX-Android-App` (`codex/end-to-end-recovery`). Changes remain local and uncommitted at report creation. Do not push or deploy. Commit hashes will be added after verified local commits.
+ERP repository: `D:\VS Code\erp-admin-panel` (`codex/end-to-end-recovery`). Local commits include `81170aa`, `b5dfb7d`, `e60fd2f`, `fbe10f4` and `46b7acd`. One unverified `supabase/demo/start_local_edge.py` helper remains untracked and preserved. Android repository: `D:\VS Code\REVENEX-Android-App` (`codex/end-to-end-recovery`); the two demo-auth source edits remain uncommitted because Principal physical acceptance still fails. No work was pushed, merged, or deployed.
 
 ## Prioritized remaining work
 
-1. Fix and physically retest the Android Principal's server-confirmed demo MFA bypass; then test Android Parent and School ID sign-ins.
-2. Rerun all 98 ERP Vitest tests after the Login test update and rerun Android unit/acceptance suites.
+1. Fix and physically retest the Android Principal's server-confirmed demo MFA bypass; then exercise School Code sign-in on Android and confirm the ERP state after the final Android APK install.
+2. Rerun Android unit/acceptance suites after fixing the Principal demo gate.
 3. Execute synthetic CRUD, attendance, academics, notices, documents, invoice, payment and cross-client read-back workflows; record before/after IDs without exposing account secrets.
 4. Run Razorpay Test Mode order/payment/refund and webhook tests; configure an HTTPS webhook endpoint if callback verification is required.
 5. Configure Firebase and external email/Revenex AI only after their secure local values are provided.
