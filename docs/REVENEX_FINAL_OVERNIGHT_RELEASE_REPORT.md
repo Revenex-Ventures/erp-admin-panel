@@ -128,7 +128,7 @@ An earlier diagnostic exposed credential values in a conversation/tool result. T
 
 ## Git and delivery state
 
-Both worktrees use branch `codex/end-to-end-recovery`. The report-only ERP commit is `2b7a97c`. New verified changes are being committed separately after the final APK/E2E result. Existing stashes/worktrees were not changed. No force push, GitHub push, merge, or deployment occurred.
+Both worktrees use branch `codex/end-to-end-recovery`; both are clean after the local commits. ERP latest commit: `5aaeec8a632ca7610dc0919bec7d302a9dc5283c` (`test: document isolated demo acceptance and harden local edge setup`). Android latest commit: `c4a598e693145920aafb95971a7d3ce964bb87aa` (`fix: allow server-confirmed local demo principal session`). A scan of 491 ERP and 1,734 Android reachable Git blobs checked 14 known credential entries and found no matches. No force push, GitHub push, merge, or deployment occurred.
 
 Private GitHub URLs are still missing. Do not push to the configured public destinations. After the owner configures a private remote, the safe branch-only command pattern is:
 
