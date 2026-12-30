@@ -13,7 +13,7 @@ Both repositories are **clean, verified, and ready for physical Android testing*
 1. **ERP Lint & Build:** `oxlint` passed (0 errors, 16 warnings); `tsc -b && vite build` passed.
 2. **ERP Unit/Component Tests:** `npx vitest run --pool=threads --maxWorkers=1` — **19/19 files, 98/98 PASS**.
 3. **ERP Edge Function Unit Tests:** `node --test` — **106/106 PASS**.
-4. **Android Edge Function Unit Tests (Node):** **77/77 PASS** (includes new `prompt.mjs` sync guard in `assistant-edge.test.mjs`). `assistant-entrypoint.test.mjs` requires Deno (not installed on Windows host).
+4. **Android Edge Function Unit Tests (Node + Deno):** **77/77 Node PASS** (includes new `prompt.mjs` sync guard in `assistant-edge.test.mjs`) + **Deno 2.9.10 `assistant-entrypoint.test.mjs` 1/1 PASS (58ms)**.
 5. **Android Supabase PGlite Tests:** `rls.test.mjs`, `razorpay-edge.test.mjs` (25/25), and sequential `--test-concurrency=1` (**39/39 PASS**).
 6. **Android Python Supabase Tests:** **7/7 PASS**.
 7. **Android Hygiene & APK Boundary:** `check_secrets.py`, `check_docs.py`, `check_apk_boundary.py` (`app-debug.apk`) — **ALL PASS**.

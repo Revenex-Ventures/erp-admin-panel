@@ -1,6 +1,8 @@
 # Physical Device Test Checklist — Revenex Android
 
-Status: **NOT TESTED** overnight (physical Android USB device disconnected).
+Status: **IN PROGRESS / BLOCKED ON USB INSTALL PERMISSION** (phone `f34bbd1222` / `22111317I` connected and authorized; `adb reverse tcp:54321` active; existing `com.revenex.erp` v1.1.4 `versionCode=6` launched with 0 crashes/ANRs in logcat).
+- `app-debug.apk` (`versionCode=1`) safely refused to downgrade `com.revenex.erp` (`versionCode=6`).
+- Side-by-side `app-review.apk` (`com.revenex.erp.review`) returned **`INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`** — enable **Install via USB** in Developer Options on the phone and approve the popup to proceed.
 Prepared APKs in `D:\VS Code\REVENEX-Android-App\app\build\outputs\apk\`:
 - Debug APK: `debug\app-debug.apk` (30,346,764 bytes, built 29 Dec 2026)
 - Offline Review APK: `review\app-review.apk` (29,543,168 bytes)

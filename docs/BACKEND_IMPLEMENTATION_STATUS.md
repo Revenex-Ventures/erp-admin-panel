@@ -13,7 +13,7 @@ Approved UI Baseline: `7b6b795` (Isha Singh, 22 Dec 2026) — preserved intact; 
 | ERP `tsc -b && vite build` | Type-check + build | PASS | Built in 3.86s, 140 modules |
 | ERP Vitest (`--pool=threads --maxWorkers=1`) | Unit / Component | PASS | 19/19 files, 98/98 tests (63.49s) |
 | ERP Edge Functions (`node --test`) | Unit | PASS | 106/106 tests (`admin-accounts`, `auth-email`, `login-id`, `payment-refunds`, `push-dispatch`, `_shared/cors`, `_shared/http`) |
-| Android Edge Functions (`node --test`) | Unit | PASS | 77/77 Node tests (`assistant-edge` 19/19 incl. `prompt.mjs` sync guard, `cors`, `document-inspection`, `razorpay-edge`, `request-body-security`, `upstream-security`). `assistant-entrypoint.test.mjs` requires Deno (NOT installed on Windows host). |
+| Android Edge Functions (`node --test` + Deno) | Unit / Entrypoint | PASS | 77/77 Node tests (`assistant-edge` 19/19 incl. `prompt.mjs` sync guard, `cors`, `document-inspection`, `razorpay-edge`, `request-body-security`, `upstream-security`) + **`assistant-entrypoint.test.mjs` PASS (1/1, Deno 2.9.10, 58ms)**. |
 | Android Supabase PGlite SQL | Local DB | PASS | `rls.test.mjs` + `razorpay-edge.test.mjs` (25/25) + sequential `--test-concurrency=1`: 39/39 (`attendance-reporting`, `backend-remediation`, `result-batch`, `security-controls`, `release-preflight`) |
 | Android Python Supabase tests | Unit | PASS | 7/7 (`test_release_preparation.py`, `test_verify_hosted.py`) |
 | Android repo hygiene & APK boundary | Security / Docs | PASS | `check_secrets.py`, `check_docs.py` (36 docs, 157 links), `check_apk_boundary.py` (`app-debug.apk`) |
@@ -60,4 +60,4 @@ Approved UI Baseline: `7b6b795` (Isha Singh, 22 Dec 2026) — preserved intact; 
 | `push-dispatch` | ERP | FCM push delivery outbox worker | PASS | HTTP 503 (disabled/unconfigured) |
 | `inspect-document` | Android | Format-only upload validation (PDF/PNG/JPEG/DOCX) | PASS | HTTP 401 |
 | `razorpay-payments` | Android | Order creation, callback verify, webhook settlement | PASS | HTTP 401 |
-| `revenex-ai` | Android | Scoped AI assistant (server prompt + quota) | PASS (Node 19/19); Deno NOT TESTED | **HTTP 401 unauth / 503 auth / 400 forged role** |
+| `revenex-ai` | Android | Scoped AI assistant (server prompt + quota) | PASS (Node 19/19 + Deno 1/1) | **HTTP 401 unauth / 503 auth / 400 forged role** |
