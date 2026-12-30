@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { requiresWebMfa, MFA_REQUIRED } from './lib/webMfa';
+import { requiresWebMfa } from './lib/webMfa';
 
 describe('web authenticator gate by role', () => {
-  it('requires the privileged web roles only when the authenticator gate is enabled', () => {
-    expect(requiresWebMfa('ADMIN')).toBe(MFA_REQUIRED);
-    expect(requiresWebMfa('PRINCIPAL')).toBe(MFA_REQUIRED);
-    expect(requiresWebMfa('ACCOUNTANT')).toBe(MFA_REQUIRED);
+  it('requires the privileged web roles except on a server-confirmed isolated demo', () => {
+    expect(requiresWebMfa('ADMIN')).toBe(true);
+    expect(requiresWebMfa('PRINCIPAL')).toBe(true);
+    expect(requiresWebMfa('ACCOUNTANT')).toBe(true);
+    expect(requiresWebMfa('ADMIN', true)).toBe(false);
+    expect(requiresWebMfa('PRINCIPAL', true)).toBe(false);
+    expect(requiresWebMfa('ACCOUNTANT', true)).toBe(false);
     expect(requiresWebMfa('PARENT')).toBe(false);
     expect(requiresWebMfa('STUDENT')).toBe(false);
     expect(requiresWebMfa('TEACHER')).toBe(false);

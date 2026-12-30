@@ -1,4 +1,5 @@
 import { fetchJson, readText, HttpLimitError } from '../_shared/http.mjs';
+import { localDemoConfigured } from '../_shared/demo-stack.mjs';
 // Portable Web API handler for school account administration, exercised by
 // Node tests and hosted by Deno. Only this server ever holds the service key.
 class AdminError extends Error {
@@ -27,6 +28,10 @@ function tempPassword(){
 export function createAdminDependencies(env){
  return {
   enabled:env.ADMIN_ACCOUNTS_ENABLED==='true',
+  demoConfigured:localDemoConfigured(env),
+  async demoActor(actor) {
+   return this.db('rpc/revenex_demo_edge_actor','POST',{p_actor:actor});
+  },
   invitationRedirect() {
    // Callback is operator configuration and must match the hook allowlist.
    const redirect = env.ADMIN_INVITE_REDIRECT;
@@ -352,7 +357,7 @@ async function managePrincipalRecovery(deps,me,body){
  return json(await run('complete',claim.lease));
 }
 
-async function setActive(deps,me,body,bearer){
+async function setActive(deps,me,body,bearer,assurance){
  const target=await targetProfile(deps,me,body.user_id);
  await protectRecoveryAuthority(deps,target);
  if(typeof body.active!=='boolean')fail(400,'Invalid active flag.');
@@ -368,7 +373,7 @@ async function setActive(deps,me,body,bearer){
  // deactivated_at set as having no access at all.
  // Cut database access before asking Auth to ban. On reactivation, clear the
  // Auth ban first; database access stays denied until the atomic RPC succeeds.
- const transition=()=>deps.db('rpc/set_account_access','POST',{p_actor_id:me.id,p_user_id:target.id,p_active:body.active,p_aal:tokenClaims(bearer).aal});
+ const transition=()=>deps.db('rpc/set_account_access','POST',{p_actor_id:me.id,p_user_id:target.id,p_active:body.active,p_aal:assurance});
  if(!body.active)await transition();
  await deps.admin(`/users/${target.id}`,'PUT',{ban_duration:body.active?'0s':'876000h'});
  if(body.active)await transition();
@@ -383,18 +388,20 @@ export async function handleAdminRequest(request,deps){
   if(!bearer?.startsWith('Bearer ')||bearer.length<10)fail(401,'Sign in to the school account first.');
   const user=await deps.authUser(bearer);
   if(!user?.id)fail(401,'School session expired. Sign in again.');
-  // Server-side MFA: the token GoTrue just validated must carry aal2 (TOTP verified this
-  // session). Configuration cannot disable this backend security boundary.
+  // The local demo exception requires a signed aal1 token, local server config
+  // and the synthetic actor marker in the isolated database. No JWT is changed.
   const claims=tokenClaims(bearer);
-  if(claims.aal!=='aal2')fail(403,'Two-step verification is required. Sign out, sign in again and enter your authenticator code.');
   const me=await callerProfile(deps,user.id);
-  if(me.role==='PRINCIPAL'&&!await deps.db('rpc/principal_recovery_actor_allowed','POST',{
+  const demo=claims.aal==='aal1' && deps.demoConfigured===true && await deps.demoActor(me.id)===true;
+  if(claims.aal!=='aal2'&&!demo)fail(403,'Two-step verification is required. Sign out, sign in again and enter your authenticator code.');
+  if(!demo && me.role==='PRINCIPAL'&&!await deps.db('rpc/principal_recovery_actor_allowed','POST',{
    p_actor:me.id,p_aal:claims.aal,p_verified: String(Math.max(0, ...(Array.isArray(claims.amr) ? claims.amr : []).filter(entry => ['totp', 'mfa/totp'].includes(entry?.method) && Number.isSafeInteger(entry.timestamp)).map(entry => entry.timestamp))),
   }))fail(403,'Sign in again with a verified authenticator.');
 
   let body;try{body=JSON.parse(await readText(request.body,16384));}catch(e){if(e instanceof HttpLimitError)throw e;fail(400,'Invalid JSON');}
   const allowed={list:['action'],recovery_list:['action'],recovery_start:['action','user_id','evidence_ref','attested'],recovery_approve:['action','case_id','attested'],recovery_reject:['action','case_id'],create:['action','role','name','email','password','student_id','student_ids','section_ids','teacher'],invite:['action','role','name','email','student_id','student_ids','section_ids','teacher'],resend_invitation:['action','user_id'],reset_password:['action','user_id'],reset_mfa:['action','user_id'],set_active:['action','user_id','active']};
   if(!body||!Object.hasOwn(allowed,body.action)||Object.keys(body).some(key=>!allowed[body.action].includes(key)))fail(400,'Invalid account request.');
+  if(demo && (body.action.startsWith('recovery_') || body.action==='reset_mfa'))fail(403,'Authenticator recovery is unavailable in the isolated demo.');
   if(body.action==='list')return await listAccounts(deps,me);
   if(body.action==='recovery_list')return await managePrincipalRecovery(deps,me,body);
   await rateLimit(deps,me);
@@ -404,7 +411,7 @@ export async function handleAdminRequest(request,deps){
   if(body.action==='resend_invitation')return await resendInvitation(deps,me,body);
   if(body.action==='reset_password')return await resetPassword(deps,me,body);
   if(body.action==='reset_mfa')return await resetMfa(deps,me,body);
-  return await setActive(deps,me,body,bearer);
+  return await setActive(deps,me,body,bearer,demo?'demo_password':claims.aal);
  }catch(e){
   if(e instanceof AdminError || e instanceof HttpLimitError)return json({message:e.message},e.status);
   return json({message:'Account administration failed. No change was confirmed.'},500);

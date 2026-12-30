@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import { OAUTH_CALLBACK_PATH } from './lib/accountCallback';
 import { SCHOOL_ONBOARDING_ENABLED } from './lib/featureFlags';
 import { requiresWebMfa } from './lib/webMfa';
+import { confirmedDemoBackend } from './lib/demoBackend';
 import type { Profile } from './types';
 
 const WEB_ROLES = ['PRINCIPAL', 'ADMIN', 'ACCOUNTANT', 'PARENT'];
@@ -21,7 +22,9 @@ interface AuthState {
   notStaff: boolean;
   authError: string | null;
   mfaStage: MfaStage;
+  demoMode: boolean;
   signIn: (email: string, password: string) => Promise<string | null>;
+  signInWithSchoolId: (schoolCode: string, loginId: string, password: string) => Promise<string | null>;
   signInWithGoogle: () => Promise<string | null>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -57,6 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [notStaff, setNotStaff] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [mfaStage, setMfaStage] = useState<MfaStage>('none');
+  const [demoMode, setDemoMode] = useState(false);
 
   const authRevision = useRef(0);
   const apply = useCallback(async () => {
@@ -89,13 +93,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await supabase.auth.signOut();
         return;
       }
-      const mfaRequired = p ? requiresWebMfa(p.role) : false;
+      const demo = p ? await confirmedDemoBackend() : false;
+      const mfaRequired = p ? requiresWebMfa(p.role, demo) : false;
       const aal = mfaRequired ? (await supabase.auth.mfa.getAuthenticatorAssuranceLevel()).data : null;
       if (revision !== authRevision.current) return;
       setNotStaff(false);
       setNeedsOnboarding(false);
       if (p) setAuthError(null);
       setProfile(p);
+      setDemoMode(demo);
       setSchoolName(s);
       setSessionName(a);
       if (!p) { setMfaStage('none'); return; }
@@ -145,11 +151,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return error ? error.message : null;
   }, []);
 
+  const signInWithSchoolId = useCallback(async (schoolCode: string, loginId: string, password: string) => {
+    const { data, error } = await supabase.functions.invoke('login-id', {
+      body: { school_code: schoolCode.trim(), login_id: loginId.trim(), password },
+    });
+    if (error || !data?.access_token || !data?.refresh_token) return 'School Code, ID or password is incorrect.';
+    const accepted = await supabase.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token });
+    return accepted.error?.message ?? null;
+  }, []);
+
   const signOut = useCallback(async () => { await supabase.auth.signOut(); }, []);
   const refreshProfile = useCallback(async () => { await apply(); }, [apply]);
 
   return (
-    <Ctx.Provider value={{ loading, profile, schoolName, sessionName, needsOnboarding, notStaff, authError, mfaStage, signIn, signInWithGoogle, signOut, refreshProfile }}>
+    <Ctx.Provider value={{ loading, profile, schoolName, sessionName, needsOnboarding, notStaff, authError, mfaStage, demoMode, signIn, signInWithSchoolId, signInWithGoogle, signOut, refreshProfile }}>
       {children}
     </Ctx.Provider>
   );

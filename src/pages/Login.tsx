@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../auth';
 import { Link } from 'react-router-dom';
+import { isolatedDemoEndpoint } from '../lib/demoBackend';
 import { supabase, envConfigured } from '../supabase';
 import { ErrorBox } from '../components/ui';
 
@@ -83,8 +84,11 @@ function MfaStep() {
 }
 
 export default function Login() {
-  const { signIn, signInWithGoogle, mfaStage, profile, authError } = useAuth();
+  const { signIn, signInWithSchoolId, signInWithGoogle, mfaStage, profile, authError } = useAuth();
   const [email, setEmail] = useState('');
+  const [schoolCode, setSchoolCode] = useState('RVXTEST');
+  const [loginId, setLoginId] = useState('');
+  const [schoolIdLogin, setSchoolIdLogin] = useState(false);
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -94,7 +98,9 @@ export default function Login() {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const err = await signIn(email.trim(), password);
+    const err = schoolIdLogin
+      ? await signInWithSchoolId(schoolCode, loginId, password)
+      : await signIn(email.trim(), password);
     setBusy(false);
     if (err) setError(err);
   }
@@ -124,11 +130,20 @@ export default function Login() {
         ) : (
           <>
             <ErrorBox message={error ?? authError} />
+            {isolatedDemoEndpoint && <button type="button" className="btn" onClick={() => setSchoolIdLogin(value => !value)}>
+              {schoolIdLogin ? 'Sign in with email' : 'Sign in with school ID'}
+            </button>}
             <form onSubmit={submit}>
-              <div className="field">
+              {schoolIdLogin ? <><div className="field">
+                <label htmlFor="login-school-code">School code</label>
+                <input id="login-school-code" value={schoolCode} onChange={(e) => setSchoolCode(e.target.value)} required autoFocus />
+              </div><div className="field">
+                <label htmlFor="login-id">Login ID</label>
+                <input id="login-id" value={loginId} onChange={(e) => setLoginId(e.target.value)} required />
+              </div></> : <div className="field">
                 <label htmlFor="login-email">Email</label>
                 <input id="login-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
-              </div>
+              </div>}
               <div className="field">
                 <label htmlFor="login-password">Password</label>
                 <input id="login-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
@@ -137,9 +152,9 @@ export default function Login() {
                 {busy ? 'Signing in.' : 'Sign in'}
               </button>
             </form>
-            <button type="button" className="btn" style={{ width: '100%', marginTop: 10 }} disabled={!envConfigured} onClick={google}>
+            {!isolatedDemoEndpoint && <button type="button" className="btn" style={{ width: '100%', marginTop: 10 }} disabled={!envConfigured} onClick={google}>
               Continue with Google
-            </button>
+            </button>}
             <p><Link to="/auth/forgot">Forgot your password?</Link></p>
           </>
         )}

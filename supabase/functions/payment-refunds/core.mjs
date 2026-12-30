@@ -1,4 +1,5 @@
 import { readText, fetchJson, HttpLimitError } from '../_shared/http.mjs';
+import { localDemoConfigured } from '../_shared/demo-stack.mjs';
 const json = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 function tokenClaims(bearer) {
@@ -29,6 +30,8 @@ export function createRefundDependencies(env, fetcher = fetch) {
  const rpc = (name, body) => call(`${base}/rest/v1/rpc/${name}`, service, body);
  const provider = { Authorization: `Basic ${btoa(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`)}` };
  return { enabled: env.PAYMENT_REFUNDS_ENABLED === 'true', keyId: env.RAZORPAY_KEY_ID, configured: Boolean(env.RAZORPAY_KEY_SECRET), webhookSecret: env.RAZORPAY_WEBHOOK_SECRET,
+  demoConfigured: localDemoConfigured(env),
+  demoActor: actor => rpc('revenex_demo_edge_actor', { p_actor: actor }),
   auth: bearer => call(`${base}/auth/v1/user`, { apikey: env.SUPABASE_ANON_KEY, Authorization: bearer }),
   recoveryAccess: (actor, claims) => rpc('principal_recovery_actor_allowed', {
    p_actor: actor, p_aal: claims.aal ?? null, p_verified: String(Math.max(0, ...(Array.isArray(claims.amr) ? claims.amr : []).filter(entry => ['totp', 'mfa/totp'].includes(entry?.method) && Number.isSafeInteger(entry.timestamp)).map(entry => entry.timestamp))),
@@ -69,9 +72,10 @@ export async function handleRefundRequest(request, deps) {
   try { user = await deps.auth(bearer); } catch { return json(401, { error: 'School session expired' }); }
   if (!user?.id) return json(401, { error: 'School session expired' });
   const claims = tokenClaims(bearer);
-  const aal = claims.aal;
-  if (aal !== 'aal2') return json(403, { error: 'Two-step verification required' });
-  if (await deps.recoveryAccess(user.id, claims) !== true) return json(403, { error: 'Sign in again with a verified authenticator' });
+  const demo = claims.aal === 'aal1' && deps.demoConfigured === true && await deps.demoActor(user.id) === true;
+  const aal = demo ? 'demo_password' : claims.aal;
+  if (aal !== 'aal2' && !demo) return json(403, { error: 'Two-step verification required' });
+  if (!demo && await deps.recoveryAccess(user.id, claims) !== true) return json(403, { error: 'Sign in again with a verified authenticator' });
   const body = JSON.parse(raw);
   if (!body || !['execute', 'status'].includes(body.action) || !uuid(body.reference) || Object.keys(body).some(key => !['action', 'reference'].includes(key))) return json(400, { error: 'Invalid refund request' });
   if (await deps.quota(user.id) !== true) return json(429, { error: 'Account request limit reached' });

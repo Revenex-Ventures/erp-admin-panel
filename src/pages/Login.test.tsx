@@ -18,6 +18,7 @@ vi.mock('../supabase', () => ({
 }));
 
 import { supabase } from '../supabase';
+import { isolatedDemoEndpoint } from '../lib/demoBackend';
 import Login from './Login';
 const mfa = supabase.auth.mfa as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
@@ -27,11 +28,12 @@ beforeEach(() => {
 });
 
 describe('Login', () => {
-  it('starts Google OAuth from the button', async () => {
-    auth.signInWithGoogle.mockResolvedValue(null);
+  it('keeps local demo sign-in on the approved password-based paths', () => {
     render(<MemoryRouter><Login /></MemoryRouter>);
-    await userEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
-    expect(auth.signInWithGoogle).toHaveBeenCalled();
+    if (isolatedDemoEndpoint) {
+      expect(screen.queryByRole('button', { name: 'Continue with Google' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Sign in with school ID' })).toBeInTheDocument();
+    }
   });
 
   it('shows the server-side rejection for an account with no school profile', () => {
