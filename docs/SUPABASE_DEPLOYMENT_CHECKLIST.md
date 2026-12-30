@@ -35,7 +35,7 @@ Verify each Edge Function is deployed with exact required environment variable *
 | `push-dispatch` | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `PUSH_DISPATCH_TOKEN`, `PUSH_DISPATCH_ENABLED`, Firebase service account JSON or split secrets | Queue worker |
 | `inspect-document` | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | `verify_jwt = false` (handler validates bearer) |
 | `razorpay-payments` | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | `verify_jwt = false`; rejects Live keys in test build |
-| `revenex-ai` | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `REVENEX_AI_ENABLED` | **MUST bundle `functions/revenex-ai/prompt.md`** (`static_files` in `supabase/config.toml`)! Local runtime returned HTTP 500 without it. |
+| `revenex-ai` | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `REVENEX_AI_ENABLED` | Bundled via `prompt.mjs` import (generated from `prompt.md`, drift-tested in `assistant-edge.test.mjs`). No runtime filesystem read needed. |
 
 ## 4. External Provider Gates
 

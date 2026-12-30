@@ -8,6 +8,16 @@ Prepared APKs in `D:\VS Code\REVENEX-Android-App\app\build\outputs\apk\`:
 
 ## Pre-flight Setup (USB connected)
 
+Run the automated non-destructive preparation script (checks ADB, APK boundary, local backend health, sets `adb reverse tcp:54321 tcp:54321`, installs as update preserving user data, launches app):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "D:\VS Code\REVENEX-Android-App\scripts\prepare-physical-device.ps1"
+```
+
+*(Dry-run verified without phone: ADB found, APK boundary passed, local Auth health HTTP 200, cleanly exits code 5 when no USB device is attached.)*
+
+Or step-by-step manually:
+
 1. Enable **Developer Options → USB Debugging** and **Install via USB** (earlier install returned `INSTALL_FAILED_USER_RESTRICTED`).
 2. Verify device connection:
    ```powershell

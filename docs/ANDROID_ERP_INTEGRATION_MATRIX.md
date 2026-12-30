@@ -26,5 +26,5 @@ Android HEAD: `a265f80` | ERP HEAD: `b0200d2` | Approved UI Baseline: `7b6b795`.
 | Marks & Report Cards | `save_draft_mark`, `publish_result_batch` | Read-only Oversight | `marks`, `result_batches` | PASS | Android PGlite 39/39 + PDF export unit/emulator check |
 | Realtime Updates | Supabase Realtime client | `liveSync` | `supabase_realtime` publication | PASS | 23 tables verified in live publication |
 | Push Notifications | `push_devices` | `push-dispatch` Edge | `push_devices`, `push_delivery` outbox | PASS (local) / NOT TESTED (FCM) | Unit tests + DB regression; real device delivery pending |
-| AI Assistant | `revenex-ai` Edge | — | `revenex-ai` (`prompt.md` static file) | FAIL (local bundle) | Node tests PASS; local Edge runtime returned HTTP 500 (`prompt.md` missing) |
+| AI Assistant | `revenex-ai` Edge | — | `revenex-ai` (`prompt.mjs` bundled from `prompt.md`) | PASS (auth/unauth/guard) | Node 19/19 + live HTTP 401 unauth, 503 auth (unconfigured), 400 forged role |
 | School Onboarding | — | `submit_school_onboarding` | `202612150045_school_onboarding.sql` | PASS (local only) | Source-only; not yet applied on hosted DB |
