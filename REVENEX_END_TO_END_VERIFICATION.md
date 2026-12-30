@@ -118,3 +118,10 @@ See [MORNING_HANDOFF.md](docs/MORNING_HANDOFF.md), [BACKEND_IMPLEMENTATION_STATU
 - **Edge 503 root cause confirmed:** `admin-accounts` (`ADMIN_ACCOUNTS_ENABLED !== 'true'`) and `push-dispatch` (`PUSH_DISPATCH_ENABLED !== 'true'` / missing Firebase service account) are intentional fail-closed gates.
 - **Physical device prep script:** Added `D:\VS Code\REVENEX-Android-App\scripts\prepare-physical-device.ps1` (non-destructive; checks ADB, APK boundary, local backend health, sets `adb reverse tcp:54321 tcp:54321`, installs with `-r`, launches app). Dry-run verified without phone (exits code 5 with actionable message).
 - **Historical QR/card audit:** Confirmed `202611010013_printed_student_cards.sql` and `202611010014_card_lookup.sql` (from `891e326`) predate ERP `deactivated_at` and `erp_private.aal2()` guards. Per `MIGRATION_OWNERSHIP.md`, they were NOT blindly cherry-picked with old `20261101*` timestamps; any future canonical adoption should be a forward ERP migration (`202612300047_*`) reconciled against hosted definitions.
+
+## Physical device acceptance (30 December 2026, evening)
+
+See [PHYSICAL_DEVICE_END_TO_END_REPORT.md](docs/PHYSICAL_DEVICE_END_TO_END_REPORT.md). Executed directly on physical Xiaomi `22111317I` (`f34bbd1222`) using side-by-side `com.revenex.erp.acceptance` over `adb reverse tcp:54321` (existing `com.revenex.erp` v1.1.4 preserved untouched).
+- **13/15 physical checks PASS**, **0 crashes / 0 ANRs**, including live Student/Teacher Auth, live Fees (`₹5,000` / `₹4,999` / `₹1`), live `Check payment status` receipt (`pay_UHxPCbaZ1wmHvC`), Inbox, Profile, cold-start session behavior, My classes, and live **Teacher attendance save → PostgreSQL verified** (`4369a901-a31e-4b1c-a552-799cb65ec5f0`).
+- **Real defect caught & fixed in source:** `StudentFinance.kt` line 240 filtered out `REFUNDED` transactions from `Payment history`. Fixed to include `REFUNDED` (needs APK rebuild + physical retest).
+- **Deno 2.9.10:** `assistant-entrypoint.test.mjs` passed (`1/1`, 58ms).
