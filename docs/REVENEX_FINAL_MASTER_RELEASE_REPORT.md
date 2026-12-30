@@ -39,7 +39,7 @@ The latest acceptance APK was installed with `adb install -r` at package `com.re
 
 ## Provider configuration and external blockers
 
-The user's existing secure Razorpay file is present at `%LOCALAPPDATA%\Revenex\secrets\razorpay-test.env` and contains the expected variable names. Values were not displayed. Required names: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`. No Razorpay checkout, cancellation, failure, refund or webhook acceptance test was executed.
+The user's secure Razorpay file is present at `%LOCALAPPDATA%\Revenex\secrets\razorpay-test.env` with the expected variable names: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`. A diagnostic accidentally included local Edge environment values in a tool result, exposing the Razorpay Test Mode secret and isolated local keys in this conversation. Rotate the Razorpay Test Mode key secret and webhook secret, update this secure file, and reload the local Edge runtime before any checkout. No Razorpay checkout, cancellation, failure, refund or webhook acceptance test was executed.
 
 A blank, git-external template was created at `%LOCALAPPDATA%\Revenex\secrets\provider-integrations.env.template`. Copy values only to the sibling `provider-integrations.env` when configured:
 
@@ -79,7 +79,8 @@ Verified in this pass:
 | Android Teacher/Student | PASS | Physical dashboards opened |
 | Android Principal MFA-free demo | FAIL | Authenticator challenge still appears |
 | Android Parent | NOT TESTED | Requires physical session validation |
-| Student/teacher CRUD and deactivation | NOT TESTED | No end-to-end record changes executed |
+| Admissions draft CRUD | PASS | Created a synthetic draft in ERP, edited it, deleted it, and verified the list returned to zero drafts. |
+| Student/teacher account CRUD and deactivation | NOT TESTED | No end-to-end account changes executed |
 | Attendance/QR | NOT TESTED | No record/correction sync proof captured |
 | Homework/marks/report cards | NOT TESTED | No workflow executed |
 | Leave/notices/documents | NOT TESTED | No workflow executed |
