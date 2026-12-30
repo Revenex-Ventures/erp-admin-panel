@@ -78,7 +78,7 @@ Verified in this pass:
 | ERP Teacher/Student | BLOCKED BY PRODUCT SCOPE | Existing panel intentionally rejects them; mobile is their product surface |
 | Android Teacher/Student | PASS | Physical dashboards opened |
 | Android Principal MFA-free demo | FAIL | Authenticator challenge still appears |
-| Android Parent | NOT TESTED | Requires physical session validation |
+| Android Parent | PASS | Parent dashboard opened; linked student and attendance surfaced |
 | Admissions draft CRUD | PASS | Created a synthetic draft in ERP, edited it, deleted it, and verified the list returned to zero drafts. |
 | Student/teacher account CRUD and deactivation | NOT TESTED | No end-to-end account changes executed |
 | Attendance/QR | NOT TESTED | No record/correction sync proof captured |

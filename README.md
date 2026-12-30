@@ -408,3 +408,4 @@ The owner requested a new QR for the designated synthetic Admin after losing eve
 The `revenex-acceptance-local` Docker/Supabase stack is reserved for synthetic demo accounts and uses the same local database for the Android acceptance app and ERP panel. The demo SQL overlay lives in `supabase/demo/isolated_demo_mode.sql`; apply it only to the isolated local stack after the reviewed base migrations. It is not in `supabase/migrations` and must not be applied to a hosted or production project.
 
 The clients require both a local acceptance configuration and the server-side `revenex_demo_mode()` marker to bypass demo MFA. Production MFA/AAL2 policy remains on the normal production configuration. See [the current final acceptance report](docs/REVENEX_FINAL_MASTER_RELEASE_REPORT.md) for verified results and blockers. Current ERP role gates remain: Principal/Admin, Parent and Accountant can use their ERP portals; Teacher/Student are Android roles.
+
