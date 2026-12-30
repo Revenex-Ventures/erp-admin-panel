@@ -65,6 +65,7 @@ Verified in this pass:
 - Login page Vitest: 4/4 PASS.
 - Full ERP Vitest after correcting the isolated-demo Login expectation: 98/98 PASS across 19 files.
 - Selected Edge handler Node tests: 65/65 PASS (login-id, admin-accounts, payment-refunds).
+- `npm run test:db`: 36/36 PASS, including migration reconciliation, full RLS, admissions, attendance, login IDs, MFA guards, account lifecycle and TEST refund handler.
 
 ## Module-by-module acceptance status
 
@@ -85,7 +86,7 @@ Verified in this pass:
 | Homework/marks/report cards | NOT TESTED | No workflow executed |
 | Leave/notices/documents | NOT TESTED | No workflow executed |
 | Fees/invoices/payment history | NOT TESTED | No ledger workflow executed |
-| Razorpay Test Mode/refund/webhook | BLOCKED / NOT TESTED | Credentials exist; provider flow and callback not run |
+| Razorpay Test Mode/refund/webhook | BLOCKED | Test credentials must be rotated after the diagnostic exposure; no checkout or provider callback was run |
 | Firebase push | BLOCKED | Android `google-services.json` and server identity/token absent |
 | External email | BLOCKED | Resend credentials absent; local Mailpit not yet exercised |
 | Revenex AI | BLOCKED | OpenAI credentials/model configuration absent |
