@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../auth';
 import * as api from '../api';
-import type { InventoryAsset } from '../types';
+import type { InventoryAsset, InventoryAssignment } from '../types';
 import { Card, Empty, ErrorBox, Field, Modal, Pager, Pill, Spinner, rupees } from '../components/ui';
 import { ReasonDialog, RevisionHistory } from '../components/RecordTools';
 import { usePaged } from '../lib/usePaged';
@@ -29,6 +29,10 @@ export default function Inventory() {
   const reload = list.reload;
   const [removing, setRemoving] = useState<InventoryAsset | null>(null);
   const [history, setHistory] = useState<InventoryAsset | null>(null);
+  const [assignAsset, setAssignAsset] = useState<InventoryAsset | null>(null);
+  const [assignments, setAssignments] = useState<InventoryAssignment[]>([]);
+  const [assignForm, setAssignForm] = useState<{ assigneeName: string; assigneeRole: 'STAFF' | 'DEPARTMENT' | 'CLASSROOM' | 'STUDENT'; location: string; quantity: string; note: string }>({ assigneeName: '', assigneeRole: 'STAFF', location: '', quantity: '1', note: '' });
+  const [assignLoading, setAssignLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [reason, setReason] = useState('');
 
@@ -98,6 +102,61 @@ export default function Inventory() {
     }
   }
 
+  async function openAssignments(a: InventoryAsset) {
+    setAssignAsset(a);
+    setAssignForm({ assigneeName: '', assigneeRole: 'STAFF', location: a.payload.location ?? '', quantity: '1', note: '' });
+    setActionError(null);
+    setAssignLoading(true);
+    try {
+      setAssignments(await api.listInventoryAssignments(ctx, a.id));
+    } catch (err) {
+      setActionError((err as Error).message);
+      setAssignments([]);
+    } finally {
+      setAssignLoading(false);
+    }
+  }
+
+  async function submitAssign(e: React.FormEvent) {
+    e.preventDefault();
+    if (!assignAsset) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      const qty = Math.max(1, Math.floor(Number(assignForm.quantity)));
+      await api.assignInventoryAsset({
+        assetId: assignAsset.id,
+        assigneeName: assignForm.assigneeName.trim(),
+        assigneeRole: assignForm.assigneeRole,
+        location: assignForm.location.trim(),
+        quantity: qty,
+        note: assignForm.note.trim(),
+      });
+      setNotice(`Assigned ${qty} unit(s) of "${assignAsset.payload.itemName ?? assignAsset.id}" to ${assignForm.assigneeName.trim()}.`);
+      setAssignForm({ assigneeName: '', assigneeRole: 'STAFF', location: assignAsset.payload.location ?? '', quantity: '1', note: '' });
+      setAssignments(await api.listInventoryAssignments(ctx, assignAsset.id));
+    } catch (err) {
+      setActionError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleReturnAssignment(item: InventoryAssignment) {
+    if (!assignAsset) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await api.returnInventoryAsset(item.id);
+      setNotice(`Returned ${item.quantity} unit(s) from ${item.assignee_name}.`);
+      setAssignments(await api.listInventoryAssignments(ctx, assignAsset.id));
+    } catch (err) {
+      setActionError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div>
       <div className="toolbar">
@@ -121,7 +180,7 @@ export default function Inventory() {
                   <td data-label="Condition"><Pill tone={condTone(a.payload.condition)}>{(a.payload.condition ?? 'UNKNOWN').toUpperCase()}</Pill></td>
                   <td data-label="Purchased">{a.payload.purchaseDate ?? '-'}</td>
                   <td data-label="Est. value" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{a.payload.estimatedValue != null ? rupees(a.payload.estimatedValue) : '-'}</td>
-                  <td className="sticky-action"><button className="btn small" onClick={() => open(a)}>Edit</button>{' '}<button className="btn small" onClick={() => setHistory(a)}>History</button>{' '}<button className="btn small danger" onClick={() => { setActionError(null); setRemoving(a); }}>Remove</button></td>
+                  <td className="sticky-action"><button className="btn small" onClick={() => openAssignments(a)}>Assign</button>{' '}<button className="btn small" onClick={() => open(a)}>Edit</button>{' '}<button className="btn small" onClick={() => setHistory(a)}>History</button>{' '}<button className="btn small danger" onClick={() => { setActionError(null); setRemoving(a); }}>Remove</button></td>
                 </tr>
               ))}
             </tbody>
@@ -159,6 +218,53 @@ export default function Inventory() {
         <ReasonDialog title="Remove this asset?" confirmLabel="Remove asset" busy={busy} error={actionError}
           body={<p>{removing.payload.itemName} leaves the asset register. Use this for write-offs and disposals; the reason is kept in the history.</p>}
           onConfirm={confirmRemove} onClose={() => setRemoving(null)} />
+      )}
+      {assignAsset && (
+        <Modal title={`Assign: ${assignAsset.payload.itemName ?? assignAsset.id}`} onClose={() => setAssignAsset(null)}>
+          <form onSubmit={submitAssign}>
+            <div className="form-grid">
+              <Field label="Assigned to"><input maxLength={120} required value={assignForm.assigneeName} onChange={(e) => setAssignForm({ ...assignForm, assigneeName: e.target.value })} placeholder="Staff, classroom or department" /></Field>
+              <Field label="Role / type">
+                <select value={assignForm.assigneeRole} onChange={(e) => setAssignForm({ ...assignForm, assigneeRole: e.target.value as 'STAFF' | 'DEPARTMENT' | 'CLASSROOM' | 'STUDENT' })}>
+                  <option value="STAFF">Staff</option>
+                  <option value="DEPARTMENT">Department</option>
+                  <option value="CLASSROOM">Classroom</option>
+                  <option value="STUDENT">Student</option>
+                </select>
+              </Field>
+              <Field label="Location"><input maxLength={80} value={assignForm.location} onChange={(e) => setAssignForm({ ...assignForm, location: e.target.value })} /></Field>
+              <Field label="Quantity"><input type="number" min={1} max={assignAsset.payload.quantity ?? 1} required value={assignForm.quantity} onChange={(e) => setAssignForm({ ...assignForm, quantity: e.target.value })} /></Field>
+              <Field label="Note (optional)"><input maxLength={500} value={assignForm.note} onChange={(e) => setAssignForm({ ...assignForm, note: e.target.value })} /></Field>
+            </div>
+            {actionError && <ErrorBox message={actionError} />}
+            <div className="modal-actions">
+              <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Assign asset'}</button>
+            </div>
+          </form>
+          <div style={{ marginTop: 16 }}>
+            {assignLoading ? <Spinner /> : assignments.length === 0 ? <Empty>No assignments recorded for this asset yet.</Empty> : (
+              <table className="data stack-mobile">
+                <thead><tr><th>Assignee</th><th>Type</th><th style={{ textAlign: 'right' }}>Qty</th><th>Status</th><th /></tr></thead>
+                <tbody>
+                  {assignments.map((it) => (
+                    <tr key={it.id}>
+                      <td>{it.assignee_name}</td>
+                      <td className="muted">{it.assignee_role}</td>
+                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{it.quantity}</td>
+                      <td><Pill tone={it.status === 'ASSIGNED' ? 'warn' : 'ok'}>{it.status}</Pill></td>
+                      <td style={{ textAlign: 'right' }}>
+                        {it.status === 'ASSIGNED' && <button className="btn small" disabled={busy} onClick={() => handleReturnAssignment(it)}>Mark returned</button>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+          <div className="modal-actions">
+            <button type="button" className="btn" onClick={() => setAssignAsset(null)}>Close</button>
+          </div>
+        </Modal>
       )}
       {history && <RevisionHistory ctx={ctx} table="inventory" recordId={history.id} title={history.payload.itemName ?? history.id} onClose={() => setHistory(null)} />}
     </div>

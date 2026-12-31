@@ -141,6 +141,39 @@ export interface ParentStudentLink {
   id: string; school_id: string; session_id: string; parent_id: string; student_id: string;
 }
 
+export interface LibraryLoan {
+  id: string;
+  school_id: string;
+  session_id: string;
+  book_id: string;
+  student_id: string | null;
+  borrower_name: string;
+  issued_at: string;
+  due_date: string | null;
+  returned_at: string | null;
+  status: 'ISSUED' | 'RETURNED';
+  note: string;
+  issued_by: string;
+  returned_by: string | null;
+}
+
+export interface InventoryAssignment {
+  id: string;
+  school_id: string;
+  session_id: string;
+  asset_id: string;
+  assignee_name: string;
+  assignee_role: 'STAFF' | 'DEPARTMENT' | 'CLASSROOM' | 'STUDENT';
+  location: string;
+  quantity: number;
+  assigned_at: string;
+  returned_at: string | null;
+  status: 'ASSIGNED' | 'RETURNED';
+  note: string;
+  assigned_by: string;
+  returned_by: string | null;
+}
+
 // Admin-accounts edge function actions (supabase/functions/admin-accounts).
 export type AccountRole = ErpRole;
 export interface CreateAccountInput {

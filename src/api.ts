@@ -1033,6 +1033,56 @@ export async function deleteCatalogRecord(table: CatalogTable, id: string, reaso
   if (error) throw new Error(error.message);
 }
 
+// ---- library loans (issue / return) & inventory assignments ----
+export async function listLibraryLoans(ctx: Ctx, bookId?: string): Promise<import('./types').LibraryLoan[]> {
+  let q = supabase.from('library_loans').select('*').eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId).order('issued_at', { ascending: false });
+  if (bookId) q = q.eq('book_id', bookId);
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  return (data ?? []) as import('./types').LibraryLoan[];
+}
+export async function issueLibraryBook(input: { bookId: string; borrowerName: string; studentId?: string | null; dueDate?: string | null; note?: string }): Promise<import('./types').LibraryLoan> {
+  const { data, error } = await supabase.rpc('issue_library_book', {
+    p_book_id: input.bookId,
+    p_borrower_name: input.borrowerName,
+    p_student_id: input.studentId || null,
+    p_due_date: input.dueDate || null,
+    p_note: input.note ?? '',
+  });
+  if (error) throw new Error(error.message);
+  return data as import('./types').LibraryLoan;
+}
+export async function returnLibraryBook(loanId: string, note = ''): Promise<import('./types').LibraryLoan> {
+  const { data, error } = await supabase.rpc('return_library_book', { p_loan_id: loanId, p_note: note });
+  if (error) throw new Error(error.message);
+  return data as import('./types').LibraryLoan;
+}
+
+export async function listInventoryAssignments(ctx: Ctx, assetId?: string): Promise<import('./types').InventoryAssignment[]> {
+  let q = supabase.from('inventory_assignments').select('*').eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId).order('assigned_at', { ascending: false });
+  if (assetId) q = q.eq('asset_id', assetId);
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  return (data ?? []) as import('./types').InventoryAssignment[];
+}
+export async function assignInventoryAsset(input: { assetId: string; assigneeName: string; assigneeRole: 'STAFF' | 'DEPARTMENT' | 'CLASSROOM' | 'STUDENT'; location?: string; quantity: number; note?: string }): Promise<import('./types').InventoryAssignment> {
+  const { data, error } = await supabase.rpc('assign_inventory_asset', {
+    p_asset_id: input.assetId,
+    p_assignee_name: input.assigneeName,
+    p_assignee_role: input.assigneeRole,
+    p_location: input.location ?? '',
+    p_quantity: input.quantity,
+    p_note: input.note ?? '',
+  });
+  if (error) throw new Error(error.message);
+  return data as import('./types').InventoryAssignment;
+}
+export async function returnInventoryAsset(assignmentId: string, note = ''): Promise<import('./types').InventoryAssignment> {
+  const { data, error } = await supabase.rpc('return_inventory_asset', { p_assignment_id: assignmentId, p_note: note });
+  if (error) throw new Error(error.message);
+  return data as import('./types').InventoryAssignment;
+}
+
 // ---- faculty ----
 export async function saveFacultyProfile(teacherId: string, patch: Partial<Pick<TeacherPayload, 'employeeId' | 'name' | 'dob' | 'gender' | 'department' | 'designation' | 'qualification' | 'phone' | 'subjects' | 'experienceYears' | 'joiningDate' | 'weeklyPeriods'>>, reason = ''): Promise<Teacher> {
   const { data, error } = await supabase.rpc('save_faculty_profile', { p_id: teacherId, p_patch: patch, p_reason: reason });
