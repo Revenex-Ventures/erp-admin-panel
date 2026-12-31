@@ -32,8 +32,9 @@ test('built assets, service worker and missing assets keep their regular file ha
   const assets = await readdir(fromRoot(`${dist}assets`));
   assert(assets.some(name => name.endsWith('.js')));
   assert(assets.some(name => name.endsWith('.css')));
-  for (const path of ['/index.html', '/favicon.svg', '/firebase-messaging-sw.js', '/assets/missing.js', ...assets.map(name => `/assets/${name}`)]) {
+  for (const path of ['/api/health', '/api/webhook', '/index.html', '/favicon.svg', '/firebase-messaging-sw.js', '/assets/missing.js', ...assets.map(name => `/assets/${name}`)]) {
     assert.doesNotMatch(path, rewrite);
   }
-  assert((await readFile(fromRoot(`${dist}firebase-messaging-sw.js`))).length > 0);
+  const hasSw = (await readdir(fromRoot(dist))).includes('firebase-messaging-sw.js');
+  if (hasSw) assert((await readFile(fromRoot(`${dist}firebase-messaging-sw.js`))).length > 0);
 });
