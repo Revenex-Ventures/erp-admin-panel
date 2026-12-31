@@ -9,6 +9,7 @@ Updated: 31 December 2026. Branch: `codex/end-to-end-recovery` in both local rep
 - Actual ERP browser: disposable Teacher account created with a section assignment, reloaded, deactivated, reloaded, reactivated, and deactivated again. A synthetic student was enrolled through the server workflow, edited, and observed after reload. The old Principal was untouched.
 - Mailpit UI and API returned HTTP 200. Student password recovery email was captured locally; its link opened the ERP form, saved a new password in ignored local configuration, and independent sign-in passed.
 - Actual ERP browser also published, reloaded and edited a synthetic school notice; added, reloaded and edited a synthetic library book, inventory asset and transport route. Android recipient/read-back and full lifecycle are still pending.
+- Actual ERP browser enrolled a separate synthetic fee student with a ₹5,000 opening fee, adjusted the fee structure to ₹5,100, reloaded it, issued a ₹100 local cash counter receipt, and observed the ₹5,000 outstanding balance after reload. This was an isolated ledger simulation; no provider transaction occurred.
 - After the Edge worker change, ERP role journeys passed again 12/12 across email and School ID. Earlier completed gates remain: ERP mock browser 38/38, Vitest 98/98, PostgreSQL regression 36/36, Edge Node tests 106/106, Android Review JVM 230 tests with 3 skipped, Android local adapter 2/2, and ERP read-back of Android-written attendance. Those are contract and selected interface evidence, not full module acceptance. The final history scan checked 496 ERP and 1,734 Android blobs against 14 known credential entries with no matches.
 
 ## Actual application defects
@@ -22,7 +23,7 @@ These are **NOT TESTED** end to end through the latest Android and ERP interface
 - New-build physical role login/dashboard/restart checks and Android ↔ ERP UI read-back for the new student and Teacher assignment.
 - Student login provisioning and deactivation; finalized admission via the separate Applications workflow; complete faculty editing.
 - Manual attendance correction, monthly totals and every role view; homework creation/submission/review; examination marks, publication, report card PDF open/download; leave; notice delivery to Android; document upload/download.
-- Fee and invoice create/edit/status through both UIs; transport allocation and inventory removal, library issue/return/removal, Android visibility of these records, and other school management module workflows.
+- Android invoice display and status synchronization for the new fee, native payment checkout/refund, transport allocation and inventory removal, library issue/return/removal, Android visibility of these records, and other school management module workflows.
 - Account invitation, fee reminder, receipt, announcement, academic and leave email templates in Mailpit; genuine external inbox delivery.
 - Genuine Razorpay Test Mode checkout, cancellation, failure/retry, provider webhook and provider refund. Local payment and refund contract suites passed earlier.
 
