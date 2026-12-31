@@ -70,21 +70,22 @@
 | Android Hygiene Scans (`0df674c`) | **PASS** | `check_secrets.py` PASS · `check_docs.py` PASS (`36` docs, `157` links) · `check_apk_boundary.py` PASS |
 | Physical Device `f34bbd1222` (prior builds) | **PASS (prior)** | `17/18 PASS` (0 FAIL, 1 MIUI `androidTest` restriction, `0` crashes/ANRs); `PD-07` `REFUNDED` row physically retested PASS |
 | Physical Device `f34bbd1222` (`0df674c` retest) | **PENDING USB RECONNECT** | APK `3340A028...` installed cleanly; device disconnected mid-run before Student spot-check (`safe_adb.py` stopped safely). Needs reconnect to verify partial-refund dialog, `-₹1`, `1 CLASS`, IST Inbox timestamps, Student/Parent `88/100` + PDF open, and offline disconnect/reconnect |
-| Razorpay Genuine Test Mode Provider / Webhook | **BLOCKED (Owner)** | Requires confirmed rotated Test Mode keys in `%LOCALAPPDATA%\Revenex\secrets\razorpay-test.env` + HTTPS webhook endpoint |
-| External Direct Email Delivery | **BLOCKED (Owner)** | Local Mailpit verified; external delivery requires `%LOCALAPPDATA%\Revenex\secrets\provider-integrations.env` + controlled inbox |
-| Hosted Supabase Schema Reconciliation | **BLOCKED (Owner)** | Requires authorized read-only hosted definitions for `202612150045`–`202701010049` (137 raw / 53 normalized diffs previously noted) |
-| Private GitHub Push | **BLOCKED (Owner)** | Origins previously reported public; awaiting private repo destinations |
+| Razorpay Genuine Test Mode API & Order Lifecycle | **PASS (live Test Mode)** | `%LOCALAPPDATA%\Revenex\secrets\razorpay-test.env` has all 3 vars (`rzp_test_*`, secret, webhook secret). `.local/test-razorpay-live-testmode.mjs` **4/4 PASS**: `GET /v1/orders` **HTTP 200**, created real Test Mode order `order_UIld6ba0e1hPQx` (`100` paise INR, `status=created`), fetched back **HTTP 200**, HMAC-SHA256 payment & webhook signature checks **PASS**. Live HTTPS webhook delivery remains open. |
+| Resend Email Provider Key (`provider-integrations.env`) | **PASS (key verified, send-only)** | `RESEND_API_KEY` + `RESEND_FROM_EMAIL` present. Live `GET https://api.resend.com/domains` returned `HTTP 401 restricted_api_key: "This API key is restricted to only send emails"` (valid least-privilege sending key). Actual external inbox send awaits a designated controlled recipient address. |
+| Hosted Supabase Health & Edge Deployment | **PASS (read-only probe)** | `https://nhaxnuaxyqkgnlkwpqkw.supabase.co/auth/v1/health` → **HTTP 200** (`GoTrue v2.201.0`). All 8 Edge Functions respond live (`admin-accounts`, `payment-refunds`, `inspect-document`, `razorpay-payments`: `403` CORS reject for untrusted origin; `login-id`: `204`; `auth-email`, `push-dispatch`, `revenex-ai`: `405` on OPTIONS). Read-only SQL schema diff for migrations `45`–`49` still requires authorized DB read access. |
+| Vercel Production Deployment | **NEEDS REDEPLOY (older `main`)** | Docs record `dpl_CmjGYWfMD91a4BBxnrpXJKycJqMi` from `main` commit `322f9a1` (predates `vercel.json` SPA fallback). `.vercel/project.json` and `vercel` CLI are absent locally; exact alias URL is not stored in the repo. |
+| Private GitHub Push | **BLOCKED (Owner)** | `origin` is `https://github.com/Revenex-Ventures/erp-admin-panel.git`; awaiting confirmation before any push |
 | Firebase Push & QR Attendance | **OUT OF SCOPE** | Excluded by product requirement |
 
 ---
 
-## 4. Consolidated Owner Actions Required Before Production Release
+## 4. Consolidated Remaining Actions Before Production Release
 
-1. **Reconnect physical Android device `f34bbd1222`** to complete the final 5-minute physical spot-check of installed APK `0df674c` (`3340A028...`): partial-refund dialog breakdown, `-₹1`, `1 CLASS`, IST Inbox timestamps, Student/Parent `88/100` + Report Card PDF open, and genuine offline disconnect/reconnect.
-2. **Razorpay Test Mode:** Confirm rotated Test Mode keys in `%LOCALAPPDATA%\Revenex\secrets\razorpay-test.env` and provide an authorized HTTPS webhook endpoint for live provider webhook verification.
-3. **External Email:** Complete `%LOCALAPPDATA%\Revenex\secrets\provider-integrations.env` and approve a controlled external inbox for invitation, recovery, and notice delivery checks.
-4. **Hosted Supabase Schema Review:** Provide authorized read-only hosted definitions before applying migrations `202612150045`, `202612290046`, `202701010047`, `202701010048`, and `202701010049` (in order, after a verified database backup).
-5. **Release Signing & Private Git:** Provide private GitHub repository URLs before any push, and supply the production release keystore + hosted env vars for the final signed Android AAB/APK build.
+1. **Reconnect physical Android device `f34bbd1222`** for the final 5-minute spot-check of installed APK `0df674c` (`3340A028...`): partial-refund dialog breakdown, `-₹1`, `1 CLASS`, IST Inbox timestamps, Student/Parent `88/100` + Report Card PDF open, and offline disconnect/reconnect.
+2. **External Email Send Test:** Supply one designated controlled recipient address to send and verify a real Resend email using the verified sending-only `RESEND_API_KEY`.
+3. **Razorpay Live Webhook Verification:** Configure/confirm the HTTPS webhook endpoint URL on Razorpay Test Mode pointing to the hosted `razorpay-payments` Edge Function.
+4. **Hosted Supabase Migrations (`45`–`49`) & Vercel Redeploy:** Run read-only schema review on `nhaxnuaxyqkgnlkwpqkw`, apply `202612150045`–`202701010049` after a backup (only with explicit approval), and deploy current `erp-admin-panel` (with `vercel.json` SPA rewrite) to Vercel.
+5. **Release Signing & Git Push:** Supply the Android release keystore + hosted env vars for the signed production AAB/APK (no `-PrevenexLocalAcceptance=true`), and authorize Git push/merge to the intended branch.
 
 ---
 
@@ -92,10 +93,10 @@
 
 | Gate | Verdict | Reason |
 | --- | --- | --- |
-| **ERP Admin Panel (Isolated Local)** | **PASS** | All core modules, Mig 47–49, Calendar/Transport/PTA/Settings CRUD, CSV exports, `oxlint`, `tsc`, `vite build`, and Vitest pass cleanly |
-| **Fresh-School Onboarding (Mig 45 + 49)** | **PASS (Isolated DB)** | `9/9` pass incl. self-approval denial, activation audit log, bidirectional tenant isolation, and publication scope setup; full hosted staging rehearsal awaits owner infra |
+| **ERP Admin Panel (Isolated Local)** | **PASS** | All core modules, Mig 47–49, Calendar/Transport/PTA/Settings CRUD, CSV exports, `oxlint`, `tsc`, `vite build`, and Vitest (`98/98`) pass cleanly |
+| **Fresh-School Onboarding (Mig 45 + 49)** | **PASS (Isolated DB)** | `9/9` pass incl. self-approval denial, activation audit log, bidirectional tenant isolation, and publication scope setup |
 | **Android App (Isolated Local Build)** | **PARTIAL** | `0df674c` built, boundary-scanned, and installed cleanly; final USB spot-check awaits reconnect of `f34bbd1222` |
-| **Razorpay Provider Integration** | **NO** | Rotated Test Mode keys & HTTPS webhook pending owner |
-| **External Email Delivery** | **NO** | Mailpit verified; external inbox config pending owner |
-| **Private GitHub Push Ready** | **NO** | Private destination repos not yet confirmed |
-| **Production Deployment Ready** | **NO** | Hosted migration review, signing keystore, Razorpay/email verification, and final physical spot-check remain open |
+| **Razorpay Test Mode API** | **PASS (API/Order/HMAC)** | Live `GET/POST /v1/orders` (`order_UIld6ba0e1hPQx`) and HMAC checks pass; provider HTTPS webhook delivery still pending |
+| **External Email Delivery** | **PARTIAL** | Sending-only `RESEND_API_KEY` verified valid + Mailpit verified; controlled external inbox send test pending recipient address |
+| **Hosted Supabase Connectivity** | **PASS (Read-only)** | `GoTrue v2.201.0` HTTP 200 and all 8 Edge Functions deployed & reachable; Mig `45`–`49` not yet applied to hosted DB |
+| **Production Deployment Ready** | **NO** | Hosted migration apply, Vercel redeploy of current HEAD (replacing `322f9a1`), release signing keystore, and final physical spot-check remain open |
