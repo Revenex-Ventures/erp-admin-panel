@@ -15,6 +15,12 @@ The current local implementation incorporates the earlier Codex recovery work, H
 
 ## Results added this session
 
+### Follow-up acceptance
+
+- Physical School Code `RVXTEST` logins reached Teacher, Student and Parent dashboards without MFA. The accounts used their existing role login IDs; no data or password was printed in the report.
+- ERP Accounts previously excluded `STUDENT` from `listStaffProfiles` even though the page offers Student account management. The query now includes Student profiles. A provisioned synthetic Student was deactivated in ERP and remained deactivated after reload; physical sign-in did not reach a dashboard. After ERP reactivation and reload, physical Student sign-in reached the class dashboard without MFA.
+- Academic publication remains pending. `AcceptanceTerm` 88/100 is readable to its assigned Teacher, but the separate publication screen does not resolve the draft. Temporary diagnostic instrumentation was removed; the installed Android APK was rebuilt from source without it. No result was published.
+
 - Physical email/password login reached complete Principal, assigned Teacher, provisioned Student, and Parent dashboards without Authenticator. Physical fresh Principal School Code `RVXTEST` + Login ID `PRINCIPAL2` also loaded the fees dashboard with real local school data. ERP email and School ID role checks remain at the previously verified 12/12 baseline, including Administrator and Accountant within their authorized portals.
 - ERP-created fee student and ₹5,000 outstanding invoice appeared on the Principal physical phone beside the existing ₹1 due. ERP-published notice appeared in Principal Notices. Parent physical phone displayed the existing synthetic invoice and local payment/refund history.
 - ERP attendance changed a synthetic student to absent, reloaded, corrected it to present, and retained the correction after reload. Parent physical phone showed 100% attendance and both updates.

@@ -112,7 +112,7 @@ export async function listTeachers(ctx: Ctx): Promise<Teacher[]> {
 
 export async function listStaffProfiles(ctx: Ctx): Promise<Profile[]> {
   const { data, error } = await scoped('profiles', ctx)
-    .in('role', ['PRINCIPAL', 'ADMIN', 'ACCOUNTANT', 'TEACHER', 'CLASS_TEACHER', 'TRANSPORT_MANAGER', 'LIBRARIAN', 'PARENT'])
+    .in('role', ['PRINCIPAL', 'ADMIN', 'ACCOUNTANT', 'TEACHER', 'CLASS_TEACHER', 'TRANSPORT_MANAGER', 'LIBRARIAN', 'PARENT', 'STUDENT'])
     .order('name').limit(1000);
   if (error) throw error;
   return (data ?? []) as Profile[];
