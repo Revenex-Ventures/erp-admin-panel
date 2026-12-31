@@ -47,8 +47,10 @@ Physical test device: Xiaomi/Redmi `22111317I` (`f34bbd1222`). Existing `com.rev
 
 | Check | Status | Evidence |
 | --- | --- | --- |
-| Migration 47 (`library_loans` & `inventory_assignments` RPCs + RLS) | **PASS** | `15/15 PASS` live on `revenex-acceptance-local` (`.local/test-mig47.mjs`) |
-| Migration 48 (`save_expense` IST date check) | **PASS** | Accepted `2027-01-01` (IST today while UTC was `2026-12-31`), rejected `2027-01-02` |
+| Migration 47 (`library_loans` & `inventory_assignments` RPCs + RLS) | **PASS** | `15/15 PASS` live SQL/RPC (`.local/test-mig47.mjs`) + **real Playwright Chromium UI PASS** (Add → Issue → Reload `1/2` → Return → Remove; Add → Assign `2/2` → Over-assign rejected → Return → Remove) |
+| Migration 48 (`save_expense` IST date check) | **PASS** | Live SQL/RPC + **real Playwright Chromium Expense UI PASS** (accepted `2027-01-01` IST while UTC was `2026-12-31`, Void persisted after reload) |
+| All 19 ERP module routes (live Chromium, `principal.fresh@revenex.test`) | **PASS** | `/transport`, `/scholarship`, `/calendar`, `/timetable`, `/settings`, `/pta`, `/reports`, `/exams`, `/notices`, `/approvals`, `/parent-links`, `/structure`, `/accounts`, `/documents`, `/activity`, `/fees`, `/receipts`, `/next-year-fees`, `/counter-billing` — **0 error-boxes, 0 uncaught page errors** (34/35 total checks in `.local/verify-mig47-48-and-modules-ui.mjs`) |
+| Network interruption & recovery (ERP Chromium) | **PARTIAL** | Restoring `/rest/v1/**` + reload recovered cleanly (**PASS**); during aborted fresh load, `auth.tsx` remained on `Loading…` past 2s instead of surfacing an immediate offline retry banner (**minor UX defect logged**) |
 | ERP `oxlint` | **PASS** | 0 errors, 16 warnings (203 files) |
 | ERP `tsc -b && vite build` | **PASS** | 141 modules, built cleanly |
 | ERP Vitest (`--pool=threads --maxWorkers=1`) | **PASS** | 19/19 files, 98/98 tests (68.37s) |
@@ -56,7 +58,7 @@ Physical test device: Xiaomi/Redmi `22111317I` (`f34bbd1222`). Existing `com.rev
 | Android Edge + Deno + PGlite + Python | **PASS** (prior) | 77/77 Node, 1/1 Deno 2.9.10, 39/39 PGlite, 7/7 Python |
 | Physical Teacher/Student/Parent School ID login & Student deactivate/reactivate | **PASS** (Codex 31 Dec) | Recorded in `REVENEX_CLIENT_DELIVERY_MASTER_REPORT.md` |
 | Physical Student/Teacher/Parent/Principal dashboards + PD-07 refund row + Teacher attendance → Parent | **PASS** (30 Dec) | `17/18 PASS` on `f34bbd1222`, 0 crashes/ANRs |
-| Academic publication (`AcceptanceTerm` → published → PDF) | **BLOCKED** | `result_publication_scopes` has 0 rows; mark is `DRAFT` (not `SUBMITTED`) |
+| Academic publication (`AcceptanceTerm` → published → PDF) | **BLOCKED (missing RPC/UI)** | Direct `postgres` query confirms `public.result_publication_scopes` has **0 rows** and no RPC exists in either repo to configure an exam publication scope; mark is still `DRAFT` (not `SUBMITTED`) |
 | Razorpay genuine Test Mode provider checkout/webhook/refund | **BLOCKED** | Owner must confirm rotated Test Mode creds in `razorpay-test.env` + HTTPS webhook destination |
 | Direct external email delivery | **BLOCKED** | Local Mailpit verified; owner must complete `provider-integrations.env` + controlled inbox |
 | Hosted Supabase schema comparison (137 raw / 53 normalized diffs) | **BLOCKED** | Requires authorized read-only hosted definitions |
