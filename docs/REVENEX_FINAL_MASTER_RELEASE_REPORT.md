@@ -117,3 +117,8 @@ ERP repository: `D:\VS Code\erp-admin-panel` (`codex/end-to-end-recovery`). Loca
 6. Capture UI comparison evidence and update any Android/ERP README acceptance instructions.
 7. Commit only verified changes locally, update this report with hashes, and verify both worktrees. Keep publication/deployment manual.
 
+
+
+## 31 December 2026 current acceptance
+
+The current [client delivery report](REVENEX_CLIENT_DELIVERY_MASTER_REPORT.md), [test results](REVENEX_COMPLETE_TEST_RESULTS.md), and [final push decision](REVENEX_FINAL_PUSH_DECISION.md) supersede historical status above.
