@@ -6,7 +6,7 @@ Updated: 31 December 2026, local acceptance session
 
 The isolated demo authentication journey now works without Authenticator prompts for the fresh Principal and the other supported demo roles. The ERP browser passed email/password and School Code + Login ID journeys for all six synthetic roles. The fresh Principal's authenticated reads succeeded against all 24 Android dashboard snapshot tables. The Android Review unit suite, Android Supabase tests, ERP unit tests, ERP database suite, Edge Function tests, Deno entrypoint test, and ERP mock-browser E2E suite passed.
 
-**DEMO READY: NO.** Role access is demonstrated, but full module-by-module browser/device CRUD acceptance is incomplete, `admin-accounts` is disabled in the local Edge runtime, local Mailpit did not respond during this session, and genuine Razorpay Test Mode checkout remains paused pending the owner's credential rotation. The latest acceptance APK built successfully, but Android canceled the in-place install with `INSTALL_FAILED_USER_RESTRICTED`; the device operator must approve USB installation before latest-build physical retesting.
+**DEMO READY: NO.** Role access is demonstrated, but full module-by-module browser/device CRUD acceptance is incomplete and genuine Razorpay Test Mode checkout remains paused pending the owner's credential rotation. A later authorized follow-up installed the APK, enabled isolated account administration, and verified local password recovery through Mailpit. The phone disconnected before latest-build physical dashboard retesting.
 
 **READY FOR PRIVATE GITHUB PUSH: NO.** The configured destinations were previously identified as public; private repository URLs/remotes have not been supplied. No push was attempted.
 
@@ -38,7 +38,7 @@ The fresh identity `principal.fresh@revenex.test` was confirmed by local passwor
 | ERP Accountant | PASS | PASS | Accountant portal; refresh and sign-out passed; no MFA prompt |
 | ERP Student | PASS | PASS | Authentication succeeded; ERP correctly refused the unsupported Student portal |
 | ERP Teacher | PASS | PASS | Authentication succeeded; ERP correctly refused the unsupported Teacher portal |
-| Android Principal | PASS in prior physical acceptance on the fresh identity | Latest build install BLOCKED by device policy | Prior fresh Principal dashboard showed school data without MFA; no old identity used |
+| Android Principal | PASS in prior physical acceptance on the fresh identity | Latest APK installed; new-build dashboard run NOT TESTED after device disconnected | Prior fresh Principal dashboard showed school data without MFA; no old identity used |
 | Android Teacher, Student, Parent | PASS in earlier physical acceptance | Edge endpoint pass in earlier acceptance | Earlier dashboard/portal evidence is retained; not rerun on the new APK during this session |
 
 The current ERP browser run executed 12 journeys (six roles × two methods): 12/12 passed. Principal, Admin, Parent and Accountant dashboard sessions survived page refresh and signed out. Student and Teacher successfully authenticated, then hit the documented ERP role gate. The ERP service was restarted with a loopback-only local configuration and is running at `http://127.0.0.1:3000/`.
@@ -54,9 +54,9 @@ The previously recorded ERP admissions-draft create/edit/delete flow passed. Exi
 | Workflow | Verdict | Evidence / limit |
 | --- | --- | --- |
 | Admissions draft CRUD | PASS | Prior ERP browser create/edit/delete; list read-back was empty afterward |
-| Finalized admission and student account provisioning | NOT TESTED | Backend migration/handler tests pass; full browser-to-Android journey not run |
-| Student profile edit/deactivation | NOT TESTED | No student profile lifecycle UI run in this session |
-| Faculty and class/subject assignment CRUD | PARTIAL | ERP browser E2E and DB tests cover faculty/transport/catalog contracts; no full teacher assignment dashboard read-back this session |
+| Finalized admission and student account provisioning | PARTIAL | Later ERP UI enrolled a synthetic student through the validated workflow; student login provisioning and Android display remain NOT TESTED |
+| Student profile edit/deactivation | PARTIAL | ERP UI edited the new student's parent name and confirmed persistence after reload; deactivation not tested |
+| Faculty and class/subject assignment CRUD | PARTIAL | ERP Accounts UI created a disposable Teacher with a section assignment and exercised its active/deactivated lifecycle; Teacher dashboard assignment read-back remains NOT TESTED |
 | Manual attendance | PASS (contract); PARTIAL (cross-app UI) | Android/ERP database suites pass; earlier physical attendance sync evidence exists; latest physical run pending |
 | QR attendance | EXCLUDED BY PRODUCT DECISION | No QR implementation or test required |
 | Homework and submissions | PARTIAL | Android backend contract tests pass; full Teacher-create → Student-submit UI journey not run this session |
@@ -66,7 +66,7 @@ The previously recorded ERP admissions-draft create/edit/delete flow passed. Exi
 | Fees, invoices and counter collection | PARTIAL | DB/API suites and earlier UI evidence; genuine checkout withheld |
 | Transport, library and inventory | PARTIAL | ERP mock-browser CRUD and DB/RLS suites pass; current live-school CRUD read-back not run for all three |
 | School onboarding, settings, PTA, expenses, scholarships | PARTIAL | Real PostgreSQL contract suites pass; complete actual-interface CRUD not run |
-| Account management | BLOCKED | Local `admin-accounts` returned HTTP 503: `Account administration is not configured on the server.` The old Principal remains unchanged by decision |
+| Account management | PASS for tested lifecycle | Follow-up enabled the isolated demo worker: Principal list HTTP 200 after worker restart; ERP UI created a disposable Teacher with section assignment, reloaded, deactivated, reloaded, reactivated, and deactivated again. The old Principal remains unchanged |
 
 ## Razorpay and financial integrity
 
@@ -80,7 +80,7 @@ Local controlled PostgreSQL refund/idempotency tests passed. They do not substit
 
 Firebase push is excluded. No Firebase client/server secret was requested or used.
 
-Local Mailpit is configured on port 54324, but its HTTP endpoint timed out during the connectivity probe; no reset/invitation/notification message was accepted or inspected in Mailpit in this run. External email delivery was not tested. Provider template path is `%LOCALAPPDATA%\Revenex\secrets\provider-integrations.env.template`; documented names include `RESEND_API_KEY`, `AUTH_EMAIL_HOOK_SECRET`, and optional `AUTH_EMAIL_ENABLED` / `AUTH_EMAIL_ALLOWED_REDIRECTS`.
+Local Mailpit on port 54324 later returned HTTP 200. A new Student password recovery email was captured, its link opened in the ERP, the password was saved to ignored secure local configuration, and independent password sign-in passed. Other message types and external inbox delivery remain NOT TESTED. Provider template path is `%LOCALAPPDATA%\Revenex\secrets\provider-integrations.env.template`; external hook delivery requires `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `AUTH_EMAIL_HOOK_SECRET`, `AUTH_EMAIL_ENABLED`, `AUTH_EMAIL_ALLOWED_REDIRECTS`, and a matching `ADMIN_INVITE_REDIRECT` plus Auth hook/redirect configuration.
 
 The Deno AI entrypoint passed its anonymous-caller rejection test. A real AI provider call was not made. Optional server configuration names are `OPENAI_API_KEY`, `OPENAI_MODEL`, and `REVENEX_AI_ENABLED`.
 
@@ -90,7 +90,7 @@ The Login ID 503 root cause was the missing canonical Edge container alias on th
 
 Docker’s network repair helper at `supabase/demo/start_local_edge.py` was rewritten to reconcile aliases and restart policy in place. It never stops, removes, renames or recreates containers and never reads environment values. Its two mocked unit tests pass. Actual helper execution is **BLOCKED** in this session because WSL user `prashil_dalvi` cannot access `/var/run/docker.sock` and `sudo -n` reports that interactive authentication is required. Do not grant or print credentials; the operator must run the helper with authorized Docker access if the alias ever needs repair.
 
-The local account administration function is disabled (`ADMIN_ACCOUNTS_ENABLED` is not true in the runtime), independently of Login ID routing. Enabling it requires authorized Docker/runtime configuration. No container or volume was removed, and no database reset was performed.
+In an authorized follow-up, the local account administration function was enabled in a separate demo Edge worker with `ADMIN_ACCOUNTS_ENABLED=true` and `REVENEX_DEMO_STACK=true`; its server-confirmed synthetic actor check remains mandatory. The preserved original worker was left running. `supabase/demo/start_account_edge.py` documents the in-place local Docker service alias and sibling startup. After a full demo worker restart, authenticated Principal account listing returned HTTP 200 and the ERP account lifecycle passed. No database or volume was reset.
 
 Reviewed migration regression, including school onboarding and linked-child payment-order read policy, passed the local isolated database suite. No hosted migration was applied. The demo SQL overlay stays outside canonical migration files.
 
@@ -118,7 +118,7 @@ The first ERP Vitest attempt ran in parallel with Gradle and database work and c
 
 Device `f34bbd1222` is authorized and the isolated acceptance package `com.revenex.erp.acceptance` is already installed. `adb reverse tcp:54321 tcp:54321` is active. The package is side-by-side and no `pm clear`, uninstall, or data deletion was used.
 
-The prior fresh-Principal physical acceptance showed the dashboard and actual school data. The latest source changes built successfully at `D:\VS Code\REVENEX-Android-App\app\build\outputs\apk\review\app-review.apk` (`versionName=1.0-acceptance`, SHA-256 `99E38F0BC4FAF7C07B094AD70295EE1D3512D53DF532F5CA2D2D800227D07E22`). `adb install -r` preserved the existing installation attempt, but Android returned `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`; the newly built APK therefore remains **NOT INSTALLED**. The device was authorized, ADB reverse remained active, and the previously installed app was launched; the captured log window contained no fatal app exception or ANR. Latest-build physical login/dashboard retesting requires device-side USB install approval.
+The prior fresh-Principal physical acceptance showed the dashboard and actual school data. The latest source changes built successfully at `D:\VS Code\REVENEX-Android-App\app\build\outputs\apk\review\app-review.apk` (`versionName=1.0-acceptance`, SHA-256 `99E38F0BC4FAF7C07B094AD70295EE1D3512D53DF532F5CA2D2D800227D07E22`). After the operator approved USB installation, `adb install -r` returned `Success` without clearing data. The package launched and the captured log window contained no fatal app exception or ANR. The phone then disconnected; latest-build Principal dashboard and cross-app physical UI retesting remain NOT TESTED.
 
 ## Credentials and sensitive data
 
@@ -139,10 +139,10 @@ git -C 'D:\VS Code\REVENEX-Android-App' push <PRIVATE_ANDROID_REMOTE> codex/end-
 
 ## Remaining work, ordered
 
-1. Approve USB install on the physical Android device, then run `adb install -r` on the verified APK and test the fresh Principal dashboard on that build.
+1. Reconnect the physical Android device and test the fresh Principal dashboard on the installed APK.
 2. Adapter integration and Android-written attendance → ERP Parent browser read-back passed in this session.
-3. Configure `admin-accounts` in the isolated Edge runtime once an authorized Docker operator can act; run disposable account lifecycle tests. Keep the old Principal unchanged.
-4. Retest local Mailpit delivery/templates after the local service is reachable; external delivery still requires approved provider configuration.
+3. Extend the successful disposable account lifecycle to Student and Parent provisioning and verify Android role access. Keep the old Principal unchanged.
+4. Extend the successful Mailpit password recovery test to invitation and notification templates; external delivery still requires approved provider configuration.
 5. After the owner confirms Razorpay credential rotation, perform Test Mode native checkout and webhook/refund verification using the secure file only.
 6. Complete remaining actual-interface module CRUD and cross-application read-back that is currently marked PARTIAL or NOT TESTED.
 7. Record the successful APK build hash above, commit verified Android/ERP changes, verify both worktrees, and wait for private GitHub URLs before preparing publication.
