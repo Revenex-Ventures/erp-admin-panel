@@ -66,7 +66,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const apply = useCallback(async () => {
     const revision = ++authRevision.current;
     try {
-      const { profile: p, schoolName: s, sessionName: a } = await loadProfile();
+      const timeout = new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error('timeout')), 6000);
+      });
+      const { profile: p, schoolName: s, sessionName: a } = await Promise.race([loadProfile(), timeout]);
       const { data: sess } = await supabase.auth.getSession();
       if (revision !== authRevision.current || (p && p.id !== sess.session?.user.id)) return;
       if (sess.session && !p) {

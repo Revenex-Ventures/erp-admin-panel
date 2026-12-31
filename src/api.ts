@@ -1033,6 +1033,34 @@ export async function deleteCatalogRecord(table: CatalogTable, id: string, reaso
   if (error) throw new Error(error.message);
 }
 
+// ---- result publication scope configuration (migration 49) ----
+export interface ResultPublicationScopeResult {
+  scope_id: string;
+  exam_id: string;
+  section_id: string;
+  term: string;
+  version: number;
+  required_subjects: string[];
+  eligible_student_count: number;
+}
+export async function configureResultPublicationScope(input: {
+  sectionId: string;
+  term: string;
+  examName: string;
+  subjects: { subjectName: string; maxMarks: number }[];
+  reason?: string;
+}): Promise<ResultPublicationScopeResult> {
+  const { data, error } = await supabase.rpc('configure_result_publication_scope', {
+    p_section_id: input.sectionId,
+    p_term: input.term,
+    p_exam_name: input.examName,
+    p_subjects: input.subjects,
+    p_reason: input.reason ?? '',
+  });
+  if (error) throw new Error(error.message);
+  return data as ResultPublicationScopeResult;
+}
+
 // ---- library loans (issue / return) & inventory assignments ----
 export async function listLibraryLoans(ctx: Ctx, bookId?: string): Promise<import('./types').LibraryLoan[]> {
   let q = supabase.from('library_loans').select('*').eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId).order('issued_at', { ascending: false });
