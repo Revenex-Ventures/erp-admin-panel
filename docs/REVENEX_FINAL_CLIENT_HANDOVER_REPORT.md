@@ -1,0 +1,93 @@
+# Revenex — Final Client Handover Report
+
+Prepared: 1 January 2027 IST (`00:18 IST`)
+Branch (both repositories): `codex/end-to-end-recovery`
+Handover baseline commits (from Codex, 31 Dec 2026):
+- ERP (`D:\VS Code\erp-admin-panel`): `7e53048421d8f3bacb6a2c7bead75470f2246903`
+- Android (`D:\VS Code\REVENEX-Android-App`): `2468b3481ca668502f45dcd12b1ee998f7bd44f6`
+Approved Android UI baseline: `7b6b795` (Isha Singh, 22 Dec 2026) — preserved intact.
+Physical test device: Xiaomi/Redmi `22111317I` (`f34bbd1222`). Existing `com.revenex.erp` (`versionCode=6, v1.1.4`) preserved untouched.
+
+> **Important scope & safety decisions:**
+> - **Firebase push notifications:** OUT OF SCOPE (excluded by product requirement).
+> - **QR attendance:** OUT OF SCOPE (excluded by product requirement; manual attendance remains active).
+> - **Direct email delivery:** Required; local Mailpit verified, external inbox still requires owner completion of `%LOCALAPPDATA%\Revenex\secrets\provider-integrations.env`.
+> - **Razorpay Test Mode:** Required; credential rotation & HTTPS webhook destination remain pending owner action in `%LOCALAPPDATA%\Revenex\secrets\razorpay-test.env`.
+> - **No GitHub push, merge into `main`, or production Supabase deployment performed.**
+
+---
+
+## 1. Changes Implemented in This Session
+
+1. **Migration 47 — Library Issue/Return & Inventory Assignments (NEW, local-only):**
+   - File: `supabase/migrations/202701010047_library_loans_and_inventory_assignments.sql`
+   - Adds `public.library_loans` and `public.inventory_assignments` with RLS (`erp_private.context_ok`, `erp_private.staff()`, `erp_private.has_role(...)`) and RPC-only writes guarded by `erp_private.admissions_actor()` + audit trail `erp_private.revise()`.
+   - Adds RPCs: `issue_library_book`, `return_library_book`, `assign_inventory_asset`, `return_inventory_asset`.
+   - Adds typed wrappers in `src/types.ts` and `src/api.ts`.
+   - Adds minimal functional controls (**Issue / Return** modal in `src/pages/Library.tsx`; **Assign** modal in `src/pages/Inventory.tsx`) using existing components — zero redesign.
+   - **Applied to isolated `revenex-acceptance-local` DB and verified live (`15/15 PASS`):** unauthorized Student denials (`42501`), atomic `availableCopies`/`issuedCount` updates, delete blocked while copy issued, over-assignment blocked, return restores counts, clean delete/rollback.
+2. **Migration 48 — Expense IST Date Boundary Fix (NEW, local-only):**
+   - File: `supabase/migrations/202701010048_expense_ist_date.sql`
+   - Fixes bug in `public.save_expense` (line 85 of migration 24) where `d::date > current_date` compared against **UTC** instead of **`Asia/Kolkata`** (causing expenses dated "today" between 00:00 and 05:30 IST to fail as "future dated").
+   - **Verified live right inside the 00:00–05:30 IST window (`utc_today=2026-12-31`, `ist_today=2027-01-01`):** `save_expense` now accepts `2027-01-01` and rejects `2027-01-02`.
+3. **Academic Publication (`AcceptanceTerm`) Investigation:**
+   - Verified directly against isolated PostgreSQL/PostgREST as `teacher@revenex.test`:
+     - `marks`: 1 row (`acceptance_student`, `AcceptanceTerm`, `Mathematics`, `88/100`, `DRAFT`, `version=1`, `published=false`).
+     - `students`: 4 rows (`acceptance_student` is #1 alphabetically).
+     - `teachers`: 1 row (`assignedClasses: ["10-A"]`, `subjects: ["Mathematics"]`).
+     - `attendance_summaries` VIEW: **4 rows** (`term: ""`, `SESSION_TO_DATE`, `attended=3/recorded=3` for `acceptance_student`). *(Direct `postgres` query returns 0 rows only because the view filters `WHERE p_1.id = auth.uid()`.)*
+     - **`result_publication_scopes`: 0 rows.**
+   - **Key finding:** Even once `StaffMarksWorkspace` displays the draft (`term` starts empty `""` until typed/selected via chip), **actual batch publication (`publishReportCard()`) will remain blocked** until (a) a `result_publication_scopes` row exists for `(revenex_acceptance, revenex_acceptance_2026, acceptance_10_a, 'AcceptanceTerm')` with `required_subjects=['Mathematics']`, AND (b) the Teacher submits the mark (`review_state='SUBMITTED'`). Never fabricate `published=true` directly in PostgreSQL.
+4. **Device Safety Note:**
+   - During an ADB UI check, WhatsApp was briefly in the foreground on `f34bbd1222`. The temporary XML dump was deleted immediately, and **no further taps were sent to the phone**. Always verify `mCurrentFocus` matches `com.revenex.erp.acceptance` before `adb input`.
+
+---
+
+## 2. Verification Summary
+
+| Check | Status | Evidence |
+| --- | --- | --- |
+| Migration 47 (`library_loans` & `inventory_assignments` RPCs + RLS) | **PASS** | `15/15 PASS` live on `revenex-acceptance-local` (`.local/test-mig47.mjs`) |
+| Migration 48 (`save_expense` IST date check) | **PASS** | Accepted `2027-01-01` (IST today while UTC was `2026-12-31`), rejected `2027-01-02` |
+| ERP `oxlint` | **PASS** | 0 errors, 16 warnings (203 files) |
+| ERP `tsc -b && vite build` | **PASS** | 141 modules, built cleanly |
+| ERP Vitest (`--pool=threads --maxWorkers=1`) | **PASS** | 19/19 files, 98/98 tests (68.37s) |
+| Live cross-app sync (`127.0.0.1:54321`) | **PASS** (prior) | `37/37 PASS` (unchanged backend core) |
+| Android Edge + Deno + PGlite + Python | **PASS** (prior) | 77/77 Node, 1/1 Deno 2.9.10, 39/39 PGlite, 7/7 Python |
+| Physical Teacher/Student/Parent School ID login & Student deactivate/reactivate | **PASS** (Codex 31 Dec) | Recorded in `REVENEX_CLIENT_DELIVERY_MASTER_REPORT.md` |
+| Physical Student/Teacher/Parent/Principal dashboards + PD-07 refund row + Teacher attendance → Parent | **PASS** (30 Dec) | `17/18 PASS` on `f34bbd1222`, 0 crashes/ANRs |
+| Academic publication (`AcceptanceTerm` → published → PDF) | **BLOCKED** | `result_publication_scopes` has 0 rows; mark is `DRAFT` (not `SUBMITTED`) |
+| Razorpay genuine Test Mode provider checkout/webhook/refund | **BLOCKED** | Owner must confirm rotated Test Mode creds in `razorpay-test.env` + HTTPS webhook destination |
+| Direct external email delivery | **BLOCKED** | Local Mailpit verified; owner must complete `provider-integrations.env` + controlled inbox |
+| Hosted Supabase schema comparison (137 raw / 53 normalized diffs) | **BLOCKED** | Requires authorized read-only hosted definitions |
+| Private GitHub push | **BLOCKED** | Origins previously reported public; awaiting private repo destinations |
+| Firebase push notifications | **OUT OF SCOPE** | Excluded by product requirement |
+| QR attendance | **OUT OF SCOPE** | Excluded by product requirement |
+
+---
+
+## 3. Remaining Owner Dependencies
+
+1. Confirm rotated Razorpay **Test Mode** credentials in `%LOCALAPPDATA%\Revenex\secrets\razorpay-test.env` and provide an authorized HTTPS webhook endpoint.
+2. Complete `%LOCALAPPDATA%\Revenex\secrets\provider-integrations.env` and approve a controlled external inbox for direct email testing.
+3. Provide private GitHub repository URLs before any push.
+4. Provide authorized read-only hosted Supabase schema definitions for migration reconciliation (including `202612150045`, `202612290046`, and new `202701010047` / `202701010048`).
+5. Review earlier credential exposure remediation by variable name only (`SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_URL`, `SUPABASE_INTERNAL_PUBLISHABLE_KEY`, `SUPABASE_INTERNAL_SECRET_KEY`, `SUPABASE_INTERNAL_JWT_SECRET`, `SUPABASE_JWKS`, and the three Razorpay Test Mode names).
+
+---
+
+## 4. Independent Final Decisions
+
+| Gate | Verdict | Reason |
+| --- | --- | --- |
+| ANDROID APPLICATION READY | **NO** | Academic publication (`AcceptanceTerm`), PDF physical check, and genuine offline network recovery still pending |
+| ERP ADMIN PORTAL READY | **NO** | Full live browser CRUD across all modules (incl. newly added Library loans / Inventory assignments UI) pending final browser walkthrough |
+| BACKEND READY | **NO** | Hosted schema diff review, migrations 45–48 review, and external provider integrations open |
+| ACADEMIC MODULE READY | **NO** | `result_publication_scopes` missing for `AcceptanceTerm`; mark still `DRAFT`; PDF export untested on live published row |
+| PAYMENT INTEGRATION READY | **NO** | Genuine rotated Test Mode provider checkout & HTTPS webhook pending owner action |
+| EMAIL DELIVERY READY | **NO** | Mailpit verified; real external inbox delivery pending owner config |
+| SCHOOL ONBOARDING READY | **NO** | Full fresh-school rehearsal pending staging approval |
+| CLIENT DEMONSTRATION READY | **NO** | Isolated core dashboards & flows work, but academic publication & provider payments are incomplete |
+| PRIVATE GITHUB PUSH READY | **NO** | Private destination repos not yet confirmed |
+| PRODUCTION DEPLOYMENT READY | **NO** | Hosted migration review, staging rehearsal, provider & security gates open |
+| CLIENT HANDOVER READY | **NO** | See gates above |

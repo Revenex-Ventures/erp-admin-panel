@@ -1,5 +1,7 @@
 # Revenex ERP — School Admin Panel
 
+**Final client handover report (1 January 2027):** See [REVENEX_FINAL_CLIENT_HANDOVER_REPORT.md](docs/REVENEX_FINAL_CLIENT_HANDOVER_REPORT.md) (adds Migration 47 Library issue/return & Inventory assignments **15/15 PASS**, Migration 48 `save_expense` IST date fix **PASS**, `AcceptanceTerm` root-cause findings, Vitest **98/98 PASS**, `oxlint` 0 errors, build PASS).
+
 **31 December 2026 local acceptance:** The current [client delivery report](docs/REVENEX_CLIENT_DELIVERY_MASTER_REPORT.md), [complete results](docs/REVENEX_COMPLETE_TEST_RESULTS.md), and [final push decision](docs/REVENEX_FINAL_PUSH_DECISION.md) supersede older status summaries below. Selected physical Android ↔ ERP workflows passed; complete client, provider and production acceptance is still open. No push or deployment is authorized.
 
 ## Current isolated acceptance status
