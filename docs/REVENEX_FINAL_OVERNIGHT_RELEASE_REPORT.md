@@ -64,7 +64,7 @@ The previously recorded ERP admissions-draft create/edit/delete flow passed. Exi
 | Leave, notices and events | PARTIAL | Later ERP UI published, reloaded and edited a synthetic notice; Android delivery, leave and events full live journeys remain untested |
 | Documents and uploads | PARTIAL | Storage/RLS/inspection tests pass; complete physical upload/download path not rerun |
 | Fees, invoices and counter collection | PARTIAL | DB/API suites and earlier UI evidence; genuine checkout withheld |
-| Transport, library and inventory | PARTIAL | Later ERP UI added, reloaded and edited a synthetic library book; live transport/inventory and Android read-back remain untested |
+| Transport, library and inventory | PARTIAL | Later ERP UI added, reloaded and edited a synthetic library book, inventory asset and transport route; allocation, issue/return, removal and Android read-back remain untested |
 | School onboarding, settings, PTA, expenses, scholarships | PARTIAL | Real PostgreSQL contract suites pass; complete actual-interface CRUD not run |
 | Account management | PASS for tested lifecycle | Follow-up enabled the isolated demo worker: Principal list HTTP 200 after worker restart; ERP UI created a disposable Teacher with section assignment, reloaded, deactivated, reloaded, reactivated, and deactivated again. The old Principal remains unchanged |
 
