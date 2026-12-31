@@ -10,6 +10,7 @@ Updated: 31 December 2026. Branch: `codex/end-to-end-recovery` in both local rep
 - Mailpit UI and API returned HTTP 200. Student password recovery email was captured locally; its link opened the ERP form, saved a new password in ignored local configuration, and independent sign-in passed.
 - Actual ERP browser also published, reloaded and edited a synthetic school notice; added, reloaded and edited a synthetic library book, inventory asset and transport route. Android recipient/read-back and full lifecycle are still pending.
 - Actual ERP browser enrolled a separate synthetic fee student with a ₹5,000 opening fee, adjusted the fee structure to ₹5,100, reloaded it, issued a ₹100 local cash counter receipt, and observed the ₹5,000 outstanding balance after reload. This was an isolated ledger simulation; no provider transaction occurred.
+- Latest follow-up: ERP UI provisioned a linked synthetic Student login; independent password authentication and active Student profile reads returned HTTP 200. ERP Faculty UI created, assigned a section, edited and reloaded a synthetic Teacher. The separate Admissions Applications UI passed draft → submit → approve → allocate → enroll → reload.
 - After the Edge worker change, ERP role journeys passed again 12/12 across email and School ID. Earlier completed gates remain: ERP mock browser 38/38, Vitest 98/98, PostgreSQL regression 36/36, Edge Node tests 106/106, Android Review JVM 230 tests with 3 skipped, Android local adapter 2/2, and ERP read-back of Android-written attendance. Those are contract and selected interface evidence, not full module acceptance. The final history scan checked both reachable Git histories against 14 known credential entries with no matches.
 
 ## Actual application defects
@@ -21,7 +22,7 @@ No new unresolved application-code defect was confirmed in this follow-up. The l
 These are **NOT TESTED** end to end through the latest Android and ERP interfaces; automated contract tests do not change that verdict:
 
 - New-build physical role login/dashboard/restart checks and Android ↔ ERP UI read-back for the new student and Teacher assignment.
-- Student login provisioning and deactivation; finalized admission via the separate Applications workflow; complete faculty editing.
+- New Student login on physical Android and its deactivation; newly assigned Teacher dashboard read-back on physical Android. The separate finalized Applications and faculty edit flows passed in ERP.
 - Manual attendance correction, monthly totals and every role view; homework creation/submission/review; examination marks, publication, report card PDF open/download; leave; notice delivery to Android; document upload/download.
 - Android invoice display and status synchronization for the new fee, native payment checkout/refund, transport allocation and inventory removal, library issue/return/removal, Android visibility of these records, and other school management module workflows.
 - Account invitation, fee reminder, receipt, announcement, academic and leave email templates in Mailpit; genuine external inbox delivery.
@@ -33,6 +34,10 @@ These are **NOT TESTED** end to end through the latest Android and ERP interface
 - Razorpay Test Mode: rotate `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` in the provider account, then update only `%LOCALAPPDATA%\Revenex\secrets\razorpay-test.env`. Confirm rotation before any provider call. A reachable HTTPS test webhook endpoint is needed for genuine webhook acceptance. The existing local file predates the reported exposure and was not used for provider transactions.
 - External email: configure `%LOCALAPPDATA%\Revenex\secrets\provider-integrations.env` from its ignored template with `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `AUTH_EMAIL_HOOK_SECRET`, `AUTH_EMAIL_ENABLED`, `AUTH_EMAIL_ALLOWED_REDIRECTS`, and matching `ADMIN_INVITE_REDIRECT`; enable the Supabase Send Email hook and approved redirect allowlist. A controlled real inbox is needed for external delivery. Local Mailpit recovery already passed.
 - The normal WSL user still lacks Docker socket membership; authorized root WSL Docker access was used for the isolated demo repair. The worker has `unless-stopped` restart policy and retained network aliases.
+
+## Read-only hosted schema review
+
+The saved comparison reports 137 raw function fingerprint differences. The alleged 53 normalized differences have no preserved key list or exact hosted/source definitions, so no behavioral replacement can be justified from that count. Migration 45 (school onboarding) and 46 (parent/student payment-order reads) passed local regression but remain unapplied to hosted production. Capture exact hosted definitions and policy text read-only, classify each applicable difference, then rehearse targeted forward migrations and rollback in staging before any hosted change. No hosted database was modified in this follow-up.
 
 ## Credential remediation
 
