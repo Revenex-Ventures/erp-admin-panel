@@ -34,7 +34,7 @@
    ```sql
    SELECT pg_get_expr(polqual, polrelid) AS payment_orders_read_expr
    FROM pg_policy
-   WHERE polname = 'payment_orders_read' AND polrelid = 'public.payment_orders'::regclass;
+   WHERE polname = 'payment_orders_read' AND polrelid = 'public.razorpay_orders'::regclass;
 
    SELECT pg_get_functiondef('public.save_expense(text,jsonb,text)'::regprocedure) AS prior_save_expense_def;
    ```
@@ -46,8 +46,8 @@
 All 6 migrations are forward-only, preserve all existing school/student/fee/marks rows, and were rehearsed in order on a disposable PostgreSQL database built through migration 44:
 
 1. `202612150045_school_onboarding.sql` — depends on `auth.users`, `public.schools`, `public.academic_sessions`, `public.profiles`, `public.provision_school(...)`, `public.audit_logs`.
-2. `202612290046_linked_child_payment_order_reads.sql` — depends on `public.payment_orders`, `erp_private.context_ok(...)`, `erp_private.own_student(...)`.
-3. `202701010047_library_loans_and_inventory_assignments.sql` — depends on `public.library_books`, `public.inventory_items`, `erp_private.staff()`, `erp_private.has_role(...)`, `erp_private.admissions_actor()`, `erp_private.revise(...)`.
+2. `202612290046_linked_child_payment_order_reads.sql` — alters `payment_orders_read` on **`public.razorpay_orders`**; depends on `public.fee_records`, `erp_private.context_ok(...)`, `erp_private.staff()`, `erp_private.has_role(...)`, `erp_private.own_student(...)`.
+3. `202701010047_library_loans_and_inventory_assignments.sql` — depends on **`public.library_books`**, **`public.inventory`**, `public.students`, `erp_private.staff()`, `erp_private.has_role(...)`, `erp_private.admissions_actor()`, `erp_private.revise(...)`.
 4. `202701010048_expense_ist_date.sql` — replaces `public.save_expense(text,jsonb,text)` body only (adds `Asia/Kolkata` date check).
 5. `202701010049_result_publication_config.sql` — depends on `public.sections`, `public.classes`, `public.subjects`, `public.exams`, `public.result_publication_scopes`, `erp_private.admissions_actor()`.
 6. `202701010050_admin_timetable.sql` — depends on `public.timetables`, `erp_private.has_role(...)` (`ADMIN` role enum value).
@@ -82,7 +82,7 @@ All 6 migrations are forward-only, preserve all existing school/student/fee/mark
   -- DROP TABLE IF EXISTS public.inventory_assignments;
   -- DROP TABLE IF EXISTS public.library_loans;
   ```
-- **Rollback 46:** Restore the captured `payment_orders_read_expr` from Section 2 using `ALTER POLICY payment_orders_read ON public.payment_orders USING (<prior_expr>);`.
+- **Rollback 46:** Restore the captured `payment_orders_read_expr` from Section 2 using `ALTER POLICY payment_orders_read ON public.razorpay_orders USING (<prior_expr>);`.
 - **Rollback 45:**
   ```sql
   DROP FUNCTION IF EXISTS public.activate_school_onboarding(uuid, uuid, integer);
