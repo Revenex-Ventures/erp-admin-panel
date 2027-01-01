@@ -25,13 +25,27 @@ function accountLinkMessage(link: AccountCallback | null): string {
   return INVALID_LINK;
 }
 
+function passwordStrength(value: string): { label: string; color: string; hint: string } {
+  if (!value) return { label: '', color: '', hint: 'Use at least 8 characters with letters, numbers and a symbol.' };
+  const score = [value.length >= 8, /[a-z]/.test(value) && /[A-Z]/.test(value), /[0-9]/.test(value), /[^A-Za-z0-9]/.test(value)].filter(Boolean).length;
+  if (value.length < 8 || score <= 1) return { label: 'Weak', color: '#b42318', hint: 'Add uppercase, lowercase, numbers and a symbol (8+ characters).' };
+  if (score <= 2) return { label: 'Fair', color: '#b54708', hint: 'Adding a number or symbol makes your password stronger.' };
+  return { label: 'Strong', color: '#067647', hint: 'Meets recommended strength.' };
+}
+
 function AccountCard({ title, children, showWebSignIn = true, completed = false }: { title: string; children: ReactNode; showWebSignIn?: boolean; completed?: boolean }) {
   return (
     <div className="login-wrap">
       <main className="login-card">
+        <div className="login-brand" style={{ textAlign: 'center', marginBottom: 16 }}>
+          <div className="brand-mark" aria-hidden="true" style={{ margin: '0 auto 8px', width: 44, height: 44, borderRadius: 10, background: '#1D4ED8', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 20 }}>R</div>
+          <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: '0.02em', color: '#475569' }}>Revenex ERP</div>
+        </div>
         <h1>{title}</h1>
         {children}
-        {showWebSignIn && <p><a href="/login">{completed ? 'Continue to Sign In' : 'Go to sign-in'}</a></p>}
+        {showWebSignIn && (completed
+          ? <p style={{ marginTop: 16 }}><a className="btn primary" style={{ display: 'inline-block', textAlign: 'center', textDecoration: 'none', width: '100%' }} href="/login">Continue to Sign In</a></p>
+          : <p><a href="/login">Go to sign-in</a></p>)}
       </main>
     </div>
   );
@@ -234,21 +248,30 @@ export function AccountLink() {
     }
   }
 
-  const title = link && link.kind !== 'error'
-    ? (link.type === 'invite' ? 'Accept your school invitation' : link.type === 'recovery' ? 'Reset your password' : 'Set your account password')
-    : 'Set your account password';
+  const title = saved
+    ? 'Password Successfully Updated'
+    : link && link.kind !== 'error'
+      ? (!verifiedEmail
+        ? 'Verify your account'
+        : 'Set your new password')
+      : 'Set your account password';
+  const strength = passwordStrength(password);
 
   return (
     <AccountCard title={title} showWebSignIn={!saved || !androidOnly} completed={saved}>
-      {saved ? <p role="status">{androidOnly
-        ? 'Password successfully updated. Sign in using the Revenex Android app.'
-        : 'Password successfully updated. Sign in to your school portal with your new password.'}</p> :
+      {saved ? (
+        <div role="status" style={{ textAlign: 'center' }}>
+          <div aria-hidden="true" style={{ margin: '0 auto 12px', width: 40, height: 40, borderRadius: '50%', background: '#dcfce7', color: '#15803d', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 700 }}>✓</div>
+          <p>{androidOnly
+            ? 'Password successfully updated. Open the Revenex Android app and sign in with your new password.'
+            : 'Password successfully updated. Sign in to your school portal with your new password.'}</p>
+        </div>
+      ) :
         !link || link.kind === 'error' ? <>
           <ErrorBox message={accountLinkMessage(link)} />
           <InlineResetForm buttonLabel="Send new reset link" />
         </> : !verifiedEmail ? (
           <form onSubmit={verifyAccount}>
-            <h2>Verify your account</h2>
             <p>Enter the registered email address associated with this link.</p>
             <ErrorBox message={error} />
             <div className="field"><label htmlFor="account-email">Email address</label>
@@ -273,6 +296,9 @@ export function AccountLink() {
                   </svg>
                 </button>
               </div>
+              <p className="hint" style={strength.color ? { color: strength.color } : undefined}>
+                {strength.label ? `Strength: ${strength.label} — ${strength.hint}` : strength.hint}
+              </p>
             </div>
             <div className="field">
               <label htmlFor="account-confirmation">Confirm password</label>

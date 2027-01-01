@@ -80,7 +80,7 @@ it('offers password setup for a verified session callback without a type', async
   auth.getUser.mockResolvedValue({ data: { user } });
   auth.updateUser.mockResolvedValue({ data: { user }, error: null });
   render(<MemoryRouter><AccountLink /></MemoryRouter>);
-  expect(screen.getByRole('heading', { name: 'Set your account password' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Verify your account' })).toBeInTheDocument();
   await fill();
   expect(await screen.findByRole('status')).toHaveTextContent('Password successfully updated');
   expect(auth.setSession).toHaveBeenCalledExactlyOnceWith({ access_token: accessToken, refresh_token: refreshToken });
@@ -128,7 +128,7 @@ it('accepts a token-hash callback delivered in the query string and scrubs query
   render(<MemoryRouter><AccountLink /></MemoryRouter>);
   expect(window.location.search).toBe('');
   expect(window.location.hash).toBe('');
-  expect(screen.getByRole('heading', { name: 'Reset your password' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Verify your account' })).toBeInTheDocument();
   await fill();
   expect(await screen.findByRole('status')).toHaveTextContent('Password successfully updated');
   expect(auth.verifyOtp).toHaveBeenCalledExactlyOnceWith({ type: 'recovery', token_hash: token });
