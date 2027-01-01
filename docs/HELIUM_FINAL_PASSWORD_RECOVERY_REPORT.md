@@ -43,11 +43,24 @@
 
 ---
 
-## 4. Exact Production Steps Remaining (Owner Approval Required)
+## 4. Live Deployment & Artifact Verification Evidence (2 Jan 2027 IST)
 
-1. **Supabase Dashboard (`nhaxnuaxyqkgnlkwpqkw`) → Authentication → URL Configuration:**
-   - **Site URL:** `https://erp-admin-panel-tawny.vercel.app`
-   - **Redirect URLs:** add `https://erp-admin-panel-tawny.vercel.app/auth/account` (and optionally `https://erp-admin-panel-tawny.vercel.app/**` for previews if desired).
-2. **Deploy latest ERP HEAD to Vercel** (`https://erp-admin-panel-tawny.vercel.app/`) so `/login` and `/auth/account` return `HTTP 200` and serve the 3-screen `AccountLink` flow.
-3. **Rebuild signed Android release APK/AAB** including the updated `PasswordRecovery.kt` (`WEB_RECOVERY_URL`) and `414d71f` `NetworkCallback`.
-4. **Live Gmail end-to-end acceptance:** After steps 1–2, request one fresh reset email, click the link in Gmail, enter registered email → `Set Password` → `New Password` / `Confirm Password` → `Update Password` → `Password Successfully Updated` → sign in with the new password on ERP or Android (confirming old password is rejected and all school records remain intact).
+- **GitHub Pushed & Verified (`git ls-remote`):**
+  - ERP: `40a8b9334ebdff2a0b395a3b48283135b73f8255` (`https://github.com/Revenex-Ventures/erp-admin-panel/tree/codex/end-to-end-recovery`)
+  - Android: `c4f9d86dd59818d4de743ca45b27d206840b3fd8` (`https://github.com/Revenex-Ventures/REVENEX-Android-App/tree/codex/end-to-end-recovery`)
+- **Vercel Production Deployment (`dpl_4mKQNKe4iv7orDfSUTnWKzi8LD8Y` — READY):**
+  - Live URL: `https://erp-admin-panel-tawny.vercel.app`
+  - **15/15 direct routes return `HTTP 200`:** `/`, `/login`, `/auth/account`, `/auth/forgot`, `/dashboard`, `/students`, `/exams`, `/fees`, `/reports`, `/settings`, `/timetable`, `/library`, `/inventory`, `/calendar`, `/pta`.
+  - Live bundle (`/assets/index-DIkMqxk2.js`, `816,330` bytes) verified to contain `nhaxnuaxyqkgnlkwpqkw.supabase.co`, `Verify your account`, `Set your new password`, `Password Successfully Updated`, Migration 47/49 markers, and auth 6s timeout.
+- **Signed Android Release Artifacts (built from `c4f9d86`):**
+  - `app-release.apk`: `20,821,926` bytes · SHA-256 `EEAA6FC50E40431CACFFEDDF77B8E958B2C61CB829AEDA814C3BD467F7CE361D`
+  - `app-release.aab`: `20,200,988` bytes · SHA-256 `9F05C5F33D4D96481FE5E5BA52F6ADA8E797EB552B1B27A686A3A0D7A817203B`
+  - Signing cert: `CN=Revenex Ventures, L=Pune, ST=MH, C=IN` (`78c45345005c692e9aa343d673b1793392c9b960a07b02ff267e0b7e80cf5f6b`)
+  - `check_apk_boundary.py`: **PASS**
+  - DEX check: `HAS_WEB_RECOVERY_URL=True` (`https://erp-admin-panel-tawny.vercel.app/auth/account`), `HAS_HOSTED_SB=True` (`nhaxnuaxyqkgnlkwpqkw.supabase.co`), `HAS_LOCALHOST_54321=False`.
+- **Single Remaining Owner Action (No Supabase Management Token Stored Locally):**
+  1. In **Supabase Dashboard (`nhaxnuaxyqkgnlkwpqkw`) → Authentication → URL Configuration**:
+     - **Site URL:** `https://erp-admin-panel-tawny.vercel.app`
+     - **Redirect URLs:** add `https://erp-admin-panel-tawny.vercel.app/auth/account`
+  2. Complete the manual Gmail recovery test: request reset → click link in Gmail → Screen 1 (`Verify your account`, enter email, `Set Password`) → Screen 2 (`Set your new password`, `Update Password`) → Screen 3 (`Password Successfully Updated`) → sign in with the new password.
+  3. *(Note: `com.revenex.erp` v1.1.4 on `f34bbd1222` is debug-signed from another machine, so install the new `v1.1.5` release APK on a fresh device or after backing up/removing v1.1.4 — never uninstalled automatically.)*
