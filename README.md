@@ -1,6 +1,8 @@
 # Revenex ERP — School Admin Panel
 
-**Final release candidate report (1 January 2027):** See [REVENEX_FINAL_RELEASE_CANDIDATE.md](docs/REVENEX_FINAL_RELEASE_CANDIDATE.md) and [REVENEX_CLIENT_ONBOARDING_GUIDE.md](docs/REVENEX_CLIENT_ONBOARDING_GUIDE.md) (Mig 45 onboarding **9/9 PASS**, Mig 47 Library/Inventory **15/15 PASS**, Mig 48 IST expense date **PASS**, Mig 49 publication config + `AcceptanceTerm` **4/4 PUBLISHED**, Calendar/Transport/PTA/Settings CRUD **PASS**, CSV exports **PASS**, Vitest **98/98 PASS**, `oxlint` 0 errors, ERP Vite build **PASS**, Android `0df674c` APK built & installed).
+**Final GitHub release report (2 January 2027):** See [REVENEX_FINAL_GITHUB_RELEASE_REPORT.md](docs/REVENEX_FINAL_GITHUB_RELEASE_REPORT.md) and [PROJECT_OVERVIEW_FOR_NEW_AGENT.md](docs/PROJECT_OVERVIEW_FOR_NEW_AGENT.md) — Vercel live (`https://erp-admin-panel-tawny.vercel.app`, 15/15 direct routes `HTTP 200`, 3-screen password recovery live), signed Android `v1.1.5` (`64bfaa3`) APK & AAB verified, Vitest **101/101 PASS**, `oxlint` 0 errors. Hosted migrations `45`–`50` remain documented in [HOSTED_MIGRATION_45_50_DEPLOYMENT_PACKAGE.md](docs/HOSTED_MIGRATION_45_50_DEPLOYMENT_PACKAGE.md) pending separate apply approval.
+
+**Previous release candidate report (1 January 2027):** See [REVENEX_FINAL_RELEASE_CANDIDATE.md](docs/REVENEX_FINAL_RELEASE_CANDIDATE.md) and [REVENEX_CLIENT_ONBOARDING_GUIDE.md](docs/REVENEX_CLIENT_ONBOARDING_GUIDE.md) (Mig 45 onboarding **9/9 PASS**, Mig 47 Library/Inventory **15/15 PASS**, Mig 48 IST expense date **PASS**, Mig 49 publication config + `AcceptanceTerm` **4/4 PUBLISHED**, Calendar/Transport/PTA/Settings CRUD **PASS**, CSV exports **PASS**, Vitest **98/98 PASS**, `oxlint` 0 errors, ERP Vite build **PASS**, Android `0df674c` APK built & installed).
 
 **Previous handover snapshot:** See [REVENEX_FINAL_CLIENT_HANDOVER_REPORT.md](docs/REVENEX_FINAL_CLIENT_HANDOVER_REPORT.md).
 
