@@ -35,10 +35,10 @@ export default function Timetable() {
     <div>
       <div className="toolbar">
         <div className="muted" style={{ fontSize: 13 }}>
-          Weekly class timetable. Choose a class to view its periods. Timetable editing happens in Class Setup.
+          Weekly class timetable. Choose a class to view its periods. {profile?.role === 'ADMIN' && 'Edit periods in Class Setup.'}
         </div>
         <div className="spacer" />
-        <Link className="btn small" to="/structure">Edit timetable</Link>
+        {profile?.role === 'ADMIN' && <Link className="btn small" to="/structure">Edit timetable</Link>}
       </div>
 
       {data.sections.length === 0 ? (

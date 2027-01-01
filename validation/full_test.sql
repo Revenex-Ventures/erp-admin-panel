@@ -95,8 +95,9 @@ insert into public.subjects(id,school_id,session_id,name) values ('sub_tmp','sch
 delete from public.subjects where id='sub_tmp';
 insert into public.sections(id,school_id,session_id,class_id,division) values ('sec_tmp','sch_a','ses_a26','cls_a10','C');
 delete from public.sections where id='sec_tmp';
-insert into public.timetables(id,school_id,session_id,section_id,payload) values ('tt_tmp','sch_a','ses_a26','sec_a10','{}');
-delete from public.timetables where id='tt_tmp';
+select pg_temp.expect_state('Principal cannot schedule timetable slots',
+  $q$insert into public.timetables(id,school_id,session_id,section_id,payload)
+    values ('tt_tmp','sch_a','ses_a26','sec_a10','{"subject":"Math","dayOfWeek":"Tuesday","periodNumber":1,"startTime":"09:00","endTime":"09:45"}')$q$,'42501');
 update public.teachers set payload=payload||'{"_probe":2}' where id='tch_a1';
 update public.fee_records set payload=payload||'{"dueDate":"2027-01-15"}' where id='fee_a3';
 select pg_temp.expect_err('W7 direct paidAmount write hits payment-field trigger',

@@ -38,7 +38,7 @@ export async function startPg({ adminUpTo, seed = true } = {}) {
   }
   const dir = await mkdtemp(join(tmpdir(), 'revenex-pg-'));
   const port = await freePort();
-  const server = new EmbeddedPostgres({ databaseDir: join(dir, 'data'), user: 'postgres', password: 'postgres', port, persistent: false, onLog: () => {}, onError: () => {} });
+  const server = new EmbeddedPostgres({ postgresFlags: ['-c','unix_socket_directories='], databaseDir: join(dir, 'data'), user: 'postgres', password: 'postgres', port, persistent: false, onLog: () => {}, onError: () => {} });
   await server.initialise();
   await server.start();
   await server.createDatabase('revenex');

@@ -62,9 +62,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [mfaStage, setMfaStage] = useState<MfaStage>('none');
   const [demoMode, setDemoMode] = useState(false);
 
+  const needsRetry = useRef(false);
   const authRevision = useRef(0);
   const apply = useCallback(async () => {
     const revision = ++authRevision.current;
+    needsRetry.current = false;
     try {
       const timeout = new Promise<never>((_, reject) => {
         setTimeout(() => reject(new Error('timeout')), 6000);
@@ -116,6 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (revision === authRevision.current) {
         setProfile(null);
         setMfaStage('none');
+        needsRetry.current = true;
         setAuthError('School sign-in could not be verified. Try again.');
       }
     } finally {
@@ -127,7 +130,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Supabase emits INITIAL_SESSION after restoring storage. Only the most recent
     // auth lookup can release the initial route guard.
     const { data: sub } = supabase.auth.onAuthStateChange(() => { void apply(); });
-    return () => { invalidateAuthLoad(); sub.subscription.unsubscribe(); };
+    const retry = () => { if (needsRetry.current) void apply(); };
+    window.addEventListener('online', retry);
+    return () => { window.removeEventListener('online', retry); invalidateAuthLoad(); sub.subscription.unsubscribe(); };
   }, [apply, invalidateAuthLoad]);
 
   const signIn = useCallback(async (email: string, password: string) => {

@@ -300,15 +300,19 @@ export async function renameSubject(ctx: Ctx, id: string, name: string) {
   if (error) throw error;
 }
 
-export async function saveTimetableSlot(ctx: Ctx, slot: Timetable) {
+export async function saveTimetableSlot(ctx: Ctx, slot: Timetable, editing: boolean) {
   const row = { id: slot.id, school_id: ctx.schoolId, session_id: ctx.sessionId, section_id: slot.section_id, payload: slot.payload };
-  const { error } = await supabase.from('timetables').upsert(row);
+  const query = editing
+    ? supabase.from('timetables').update({ payload: row.payload }).eq('id', row.id)
+        .eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId).eq('section_id', row.section_id)
+    : supabase.from('timetables').insert(row);
+  const { error } = await query.select('id').single();
   if (error) throw error;
 }
 
 export async function deleteTimetableSlot(ctx: Ctx, id: string) {
   const { error } = await supabase.from('timetables').delete().eq('id', id)
-    .eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId);
+    .eq('school_id', ctx.schoolId).eq('session_id', ctx.sessionId).select('id').single();
   if (error) throw error;
 }
 
@@ -1185,7 +1189,7 @@ export async function listProfilesByIds(ctx: Ctx, ids: string[]): Promise<Profil
 // Realtime is a refresh hint. Postgres Changes cannot authorize a deleted row
 // with RLS, so both clients reconcile deletions through scoped database reads.
 const LIVE_TABLES = ['students', 'teachers', 'classes', 'sections', 'timetables', 'attendance', 'fee_records', 'notices',
-  'notifications', 'leave_requests', 'events', 'transport_routes', 'library_books', 'inventory', 'assignments', 'exams', 'marks',
+  'notifications', 'leave_requests', 'events', 'transport_routes', 'library_books', 'inventory', 'assignments', 'assignment_submissions', 'exams', 'marks',
   'parent_student_links', 'fee_payment_receipts', 'study_materials', 'transport_allocations'];
 export function startLiveSync(ctx: Ctx, emit: (table: string | null) => void): () => void {
   let active = true;

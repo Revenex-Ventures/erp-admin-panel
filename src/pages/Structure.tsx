@@ -7,6 +7,7 @@ const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
 
 export default function Structure() {
   const { profile } = useAuth();
+  const canSchedule = profile?.role === 'ADMIN';
   const ctx = { schoolId: profile!.school_id, sessionId: profile!.session_id };
   const { data, error, loading, reload } = useAsync(async () => {
     const [classes, sections, subjects, timetables] = await Promise.all([
@@ -124,7 +125,7 @@ export default function Structure() {
       )}
 
       {tab === 'timetable' && (
-        <Card title="Timetable slots" actions={<button className="btn small" onClick={() => { setEditingSlotId(null); setSlotForm({ ...slotForm, sectionId: data.sections[0]?.id ?? '' }); setAddSlot(true); setActionError(null); }} disabled={data.sections.length === 0}>Add slot</button>}>
+        <Card title="Timetable slots" actions={canSchedule && <button className="btn small" onClick={() => { setEditingSlotId(null); setSlotForm({ ...slotForm, sectionId: data.sections[0]?.id ?? '' }); setAddSlot(true); setActionError(null); }} disabled={data.sections.length === 0}>Add slot</button>}>
           {data.timetables.length === 0 ? <Empty>No timetable slots yet.</Empty> : (
             <table className="data">
               <thead><tr><th>Section</th><th>Day</th><th>Period</th><th>Time</th><th>Subject</th><th>Teacher</th><th /></tr></thead>
@@ -140,7 +141,7 @@ export default function Structure() {
                       <td>{t.payload.startTime}–{t.payload.endTime}</td>
                       <td>{t.payload.subject}</td>
                       <td>{t.payload.teacherName}</td>
-                      <td className="right"><button className="btn small" onClick={() => { setSlotForm({ sectionId: t.section_id, dayOfWeek: t.payload.dayOfWeek ?? 'Monday', periodNumber: String(t.payload.periodNumber ?? 1), startTime: t.payload.startTime ?? '', endTime: t.payload.endTime ?? '', subject: t.payload.subject ?? '', teacherName: t.payload.teacherName ?? '', roomNumber: t.payload.roomNumber ?? '' }); setEditingSlotId(t.id); setAddSlot(true); setActionError(null); }}>Edit</button>{' '}<button className="btn small danger" onClick={() => ask('Remove this timetable slot?', 'The period becomes free for this section. This cannot be undone.', () => api.deleteTimetableSlot(ctx, t.id))}>Remove</button></td>
+                      <td className="right">{canSchedule && <><button className="btn small" onClick={() => { setSlotForm({ sectionId: t.section_id, dayOfWeek: t.payload.dayOfWeek ?? 'Monday', periodNumber: String(t.payload.periodNumber ?? 1), startTime: t.payload.startTime ?? '', endTime: t.payload.endTime ?? '', subject: t.payload.subject ?? '', teacherName: t.payload.teacherName ?? '', roomNumber: t.payload.roomNumber ?? '' }); setEditingSlotId(t.id); setAddSlot(true); setActionError(null); }}>Edit</button>{' '}<button className="btn small danger" onClick={() => ask('Remove this timetable slot?', 'The period becomes free for this section. This cannot be undone.', () => api.deleteTimetableSlot(ctx, t.id))}>Remove</button></>}</td>
                     </tr>
                   ))}
               </tbody>
@@ -193,16 +194,21 @@ export default function Structure() {
         </Modal>
       )}
 
-      {addSlot && (
+      {canSchedule && addSlot && (
         <Modal title={editingSlotId ? 'Edit timetable slot' : 'Add a timetable slot'} onClose={() => { setAddSlot(false); setEditingSlotId(null); }}>
           <ErrorBox message={actionError} />
           <form onSubmit={(e) => {
             e.preventDefault();
             if (slotForm.endTime <= slotForm.startTime) { fail('End time must be after the start time.'); return; }
-            const label = sectionLabel.get(slotForm.sectionId) ?? '';
-            const [grade, division] = label.split('-');
-            const id = `tt_${slug(slotForm.sectionId)}_${slotForm.dayOfWeek.slice(0, 3).toLowerCase()}_${parseInt(slotForm.periodNumber, 10) || 1}`;
-            if (data.timetables.some((t) => t.id === id) && editingSlotId !== id) { fail('That section already has a slot for this day and period. Edit or remove it first.'); return; }
+            const section = data.sections.find(s => s.id === slotForm.sectionId);
+            if (!section) { fail('Select a section.'); return; }
+            const grade = data.classes.find(c => c.id === section.class_id)?.grade ?? section.class_id;
+            const division = section.division;
+            const id = editingSlotId ?? 'tt_' + crypto.randomUUID();
+            if (data.timetables.some(t => t.id !== id && t.section_id === section.id &&
+                t.payload.dayOfWeek === slotForm.dayOfWeek && t.payload.periodNumber === Number(slotForm.periodNumber))) {
+              fail('That section already has a slot for this day and period. Edit or remove it first.'); return;
+            }
             run(() => api.saveTimetableSlot(ctx, {
               id, school_id: ctx.schoolId, session_id: ctx.sessionId, section_id: slotForm.sectionId,
               payload: {
@@ -211,7 +217,7 @@ export default function Structure() {
                 teacherName: slotForm.teacherName, roomNumber: slotForm.roomNumber,
                 classGrade: grade ?? '', division: division ?? '', schoolId: ctx.schoolId, sessionId: ctx.sessionId,
               },
-            }), () => { setAddSlot(false); setEditingSlotId(null); });
+            }, editingSlotId !== null), () => { setAddSlot(false); setEditingSlotId(null); });
           }}>
             <Field label="Section">
               <select value={slotForm.sectionId} disabled={!!editingSlotId} onChange={(e) => setSlotForm({ ...slotForm, sectionId: e.target.value })}>
@@ -227,7 +233,7 @@ export default function Structure() {
               <Field label="Period number"><input type="number" min="1" max="12" value={slotForm.periodNumber} onChange={(e) => setSlotForm({ ...slotForm, periodNumber: e.target.value })} /></Field>
               <Field label="Start time"><input type="time" value={slotForm.startTime} onChange={(e) => setSlotForm({ ...slotForm, startTime: e.target.value })} required /></Field>
               <Field label="End time"><input type="time" value={slotForm.endTime} onChange={(e) => setSlotForm({ ...slotForm, endTime: e.target.value })} required /></Field>
-              <Field label="Subject"><input value={slotForm.subject} onChange={(e) => setSlotForm({ ...slotForm, subject: e.target.value })} required /></Field>
+              <Field label="Subject"><datalist id="slot-subjects">{data.subjects.map(s => <option key={s.id} value={s.name} />)}</datalist><input list="slot-subjects" value={slotForm.subject} onChange={(e) => setSlotForm({ ...slotForm, subject: e.target.value })} required /></Field>
               <Field label="Teacher name"><input value={slotForm.teacherName} onChange={(e) => setSlotForm({ ...slotForm, teacherName: e.target.value })} /></Field>
             </div>
             <Field label="Room (optional)"><input value={slotForm.roomNumber} onChange={(e) => setSlotForm({ ...slotForm, roomNumber: e.target.value })} /></Field>

@@ -27,10 +27,14 @@ it('uses school-filtered authorized event hints and stops reconciliation on logo
   expect(emit).toHaveBeenCalledTimes(1);
   vi.advanceTimersByTime(30_000);
   expect(emit).toHaveBeenCalledTimes(2);
+  expect(filters.map(item => item.table)).toContain('assignment_submissions');
+  window.dispatchEvent(new Event('online'));
+  vi.advanceTimersByTime(150);
+  expect(emit).toHaveBeenCalledTimes(3);
   stop();
   expect(socket.removeChannel).toHaveBeenCalledWith(socket);
   window.dispatchEvent(new Event('online'));
   socket.on.mock.calls[0][2]();
   vi.advanceTimersByTime(30_000);
-  expect(emit).toHaveBeenCalledTimes(2);
+  expect(emit).toHaveBeenCalledTimes(3);
 });

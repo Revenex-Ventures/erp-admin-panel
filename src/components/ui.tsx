@@ -133,6 +133,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: React.DependencyList) {
   const [loading, setLoading] = React.useState(true);
   const latest = React.useRef(0);
   const foreground = React.useRef(false);
+  const pendingRefresh = React.useRef<(() => void) | null>(null);
   const reload = React.useCallback(() => {
     const mine = ++latest.current;
     foreground.current = true;
@@ -141,7 +142,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: React.DependencyList) {
     fn()
       .then((d) => { if (mine === latest.current) setData(d); })
       .catch((e: Error) => { if (mine === latest.current) setError(e.message); })
-      .finally(() => { if (mine === latest.current) { foreground.current = false; setLoading(false); } });
+      .finally(() => { if (mine === latest.current) { foreground.current = false; setLoading(false); pendingRefresh.current?.(); } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   React.useEffect(reload, [reload]);
@@ -152,15 +153,20 @@ export function useAsync<T>(fn: () => Promise<T>, deps: React.DependencyList) {
   React.useEffect(() => { fnRef.current = fn; });
   React.useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const off = onLiveChange(() => {
+    const schedule = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
-        if (foreground.current) return;
+        if (foreground.current) {
+          pendingRefresh.current = schedule;
+          return;
+        }
+        pendingRefresh.current = null;
         const mine = ++latest.current;
         fnRef.current().then((d) => { if (mine === latest.current) { setData(d); setError(null); } }).catch(() => {});
       }, 300);
-    });
-    return () => { off(); clearTimeout(timer); };
+    };
+    const off = onLiveChange(schedule);
+    return () => { off(); clearTimeout(timer); pendingRefresh.current = null; };
   }, []);
   return { data, error, loading, reload };
 }
