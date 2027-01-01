@@ -37,7 +37,7 @@ function AccountCard({ title, children, showWebSignIn = true }: { title: string;
   );
 }
 
-export function RequestPasswordReset() {
+function InlineResetForm({ buttonLabel = 'Request reset link' }: { buttonLabel?: string }) {
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -61,19 +61,25 @@ export function RequestPasswordReset() {
     }
   }
 
+  return sent ? (
+    <p role="status">If this address is registered, check your inbox for a password reset link and open the newest email in this browser.</p>
+  ) : (
+    <form onSubmit={send}>
+      <ErrorBox message={error} />
+      <div className="field">
+        <label htmlFor="recovery-email">School email address</label>
+        <input id="recovery-email" type="email" autoComplete="email" required maxLength={254}
+          value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy} />
+      </div>
+      <button className="btn primary" disabled={busy || !envConfigured}>{busy ? 'Requesting…' : buttonLabel}</button>
+    </form>
+  );
+}
+
+export function RequestPasswordReset() {
   return (
     <AccountCard title="Password recovery">
-      {sent ? <p role="status">If this address is registered, check your inbox for a password reset link.</p> : (
-        <form onSubmit={send}>
-          <ErrorBox message={error} />
-          <div className="field">
-            <label htmlFor="recovery-email">School email address</label>
-            <input id="recovery-email" type="email" autoComplete="email" required maxLength={254}
-              value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy} />
-          </div>
-          <button className="btn primary" disabled={busy || !envConfigured}>{busy ? 'Requesting…' : 'Request reset link'}</button>
-        </form>
-      )}
+      <InlineResetForm />
     </AccountCard>
   );
 }
@@ -222,7 +228,7 @@ export function AccountLink() {
         : 'Password saved. Sign in to your school portal with your new password.'}</p> :
         !link || link.kind === 'error' ? <>
           <ErrorBox message={accountLinkMessage(link)} />
-          <p><a href="/auth/forgot">Request a new password reset</a></p>
+          <InlineResetForm buttonLabel="Send new reset link" />
         </> : (
           <form onSubmit={save}>
             <ErrorBox message={error} />
