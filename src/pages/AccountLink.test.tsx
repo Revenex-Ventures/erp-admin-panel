@@ -15,7 +15,7 @@ vi.mock('../supabase', () => ({
   createAccountLinkClient: () => ({ auth, from: () => ({ select: () => ({ eq: () => ({ limit: auth.profileRead }) }) }) }),
 }));
 const token = 'synthetic_account_link_token_hash';
-const user = { id: 'synthetic-user' };
+const user = { id: 'synthetic-user', email: 'synthetic@example.test' };
 const accessToken = 'header.payload.signature';
 const refreshToken = 'synthetic_refresh_token_value_123456';
 
@@ -27,9 +27,12 @@ beforeEach(() => {
 });
 
 async function fill() {
+  await userEvent.type(screen.getByLabelText('Email address'), user.email);
+  await userEvent.click(screen.getByRole('button', { name: 'Set Password' }));
+  await screen.findByLabelText('New password');
   await userEvent.type(screen.getByLabelText('New password'), 'Synthetic-password-9');
   await userEvent.type(screen.getByLabelText('Confirm password'), 'Synthetic-password-9');
-  await userEvent.click(screen.getByRole('button', { name: 'Save password' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Update Password' }));
 }
 
 it('rejects an ambiguous invite callback without verifying it', () => {
@@ -48,7 +51,7 @@ it('scrubs the fragment and consumes the invitation through the isolated client'
   expect(window.location.hash).toBe('');
   expect(auth.verifyOtp).not.toHaveBeenCalled();
   await fill();
-  expect(await screen.findByRole('status')).toHaveTextContent('Password saved');
+  expect(await screen.findByRole('status')).toHaveTextContent('Password successfully updated');
   expect(auth.verifyOtp).toHaveBeenCalledExactlyOnceWith({ type: 'invite', token_hash: token });
   expect(auth.updateUser).toHaveBeenCalledExactlyOnceWith({ password: 'Synthetic-password-9' });
   expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
@@ -64,7 +67,7 @@ it('consumes an implicit-flow invite from the site root without leaving the toke
   expect(window.location.hash).toBe('');
   expect(screen.queryByText(/invalid, expired or already used/)).not.toBeInTheDocument();
   await fill();
-  expect(await screen.findByRole('status')).toHaveTextContent('Password saved');
+  expect(await screen.findByRole('status')).toHaveTextContent('Password successfully updated');
   expect(auth.setSession).toHaveBeenCalledExactlyOnceWith({ access_token: accessToken, refresh_token: refreshToken });
   expect(auth.verifyOtp).not.toHaveBeenCalled();
   expect(auth.updateUser).toHaveBeenCalledExactlyOnceWith({ password: 'Synthetic-password-9' });
@@ -79,7 +82,7 @@ it('offers password setup for a verified session callback without a type', async
   render(<MemoryRouter><AccountLink /></MemoryRouter>);
   expect(screen.getByRole('heading', { name: 'Set your account password' })).toBeInTheDocument();
   await fill();
-  expect(await screen.findByRole('status')).toHaveTextContent('Password saved');
+  expect(await screen.findByRole('status')).toHaveTextContent('Password successfully updated');
   expect(auth.setSession).toHaveBeenCalledExactlyOnceWith({ access_token: accessToken, refresh_token: refreshToken });
 });
 
@@ -100,7 +103,8 @@ it('does not change the password for an expired link or mismatched identity', as
   auth.verifyOtp.mockResolvedValue({ data: { session: {}, user }, error: null });
   auth.getUser.mockResolvedValue({ data: { user: { id: 'other-user' } } });
   render(<MemoryRouter><AccountLink /></MemoryRouter>);
-  await fill();
+  await userEvent.type(screen.getByLabelText('Email address'), user.email);
+  await userEvent.click(screen.getByRole('button', { name: 'Set Password' }));
   expect(await screen.findByText(/invalid, expired or already used/)).toBeInTheDocument();
   expect(auth.updateUser).not.toHaveBeenCalled();
 });
@@ -126,7 +130,7 @@ it('accepts a token-hash callback delivered in the query string and scrubs query
   expect(window.location.hash).toBe('');
   expect(screen.getByRole('heading', { name: 'Reset your password' })).toBeInTheDocument();
   await fill();
-  expect(await screen.findByRole('status')).toHaveTextContent('Password saved');
+  expect(await screen.findByRole('status')).toHaveTextContent('Password successfully updated');
   expect(auth.verifyOtp).toHaveBeenCalledExactlyOnceWith({ type: 'recovery', token_hash: token });
 });
 
@@ -152,15 +156,36 @@ it('keeps a verified recovery session for a stronger-password retry', async () =
   await userEvent.clear(screen.getByLabelText('Confirm password'));
   await userEvent.type(screen.getByLabelText('New password'), 'Another-unique-synthetic-password-19');
   await userEvent.type(screen.getByLabelText('Confirm password'), 'Another-unique-synthetic-password-19');
-  await userEvent.click(screen.getByRole('button', { name: 'Save password' }));
-  expect(await screen.findByRole('status')).toHaveTextContent('Password saved');
+  await userEvent.click(screen.getByRole('button', { name: 'Update Password' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Password successfully updated');
   expect(auth.verifyOtp).toHaveBeenCalledTimes(1);
   expect(auth.updateUser).toHaveBeenCalledTimes(2);
 });
 
+it('rejects an incorrect email without consuming the original link twice or sending another email', async () => {
+  window.location.hash = `type=recovery&token_hash=${token}`;
+  auth.verifyOtp.mockResolvedValue({ data: { session: {}, user }, error: null });
+  auth.getUser.mockResolvedValue({ data: { user } });
+  render(<MemoryRouter><AccountLink /></MemoryRouter>);
+  await userEvent.type(screen.getByLabelText('Email address'), 'wrong@example.test');
+  await userEvent.click(screen.getByRole('button', { name: 'Set Password' }));
+  expect(await screen.findByText(/registered email address for this recovery link/)).toBeInTheDocument();
+  await userEvent.clear(screen.getByLabelText('Email address'));
+  await userEvent.type(screen.getByLabelText('Email address'), user.email);
+  await userEvent.click(screen.getByRole('button', { name: 'Set Password' }));
+  expect(await screen.findByLabelText('New password')).toBeInTheDocument();
+  expect(auth.verifyOtp).toHaveBeenCalledTimes(1);
+  expect(auth.resetPasswordForEmail).not.toHaveBeenCalled();
+});
+
 it('lets the recipient reveal and hide each password entry independently', async () => {
   window.location.hash = `type=recovery&token_hash=${token}`;
+  auth.verifyOtp.mockResolvedValue({ data: { session: {}, user }, error: null });
+  auth.getUser.mockResolvedValue({ data: { user } });
   render(<MemoryRouter><AccountLink /></MemoryRouter>);
+  await userEvent.type(screen.getByLabelText('Email address'), user.email);
+  await userEvent.click(screen.getByRole('button', { name: 'Set Password' }));
+  await screen.findByLabelText('New password');
   const password = screen.getByLabelText('New password') as HTMLInputElement;
   const confirmation = screen.getByLabelText('Confirm password') as HTMLInputElement;
   expect(password.type).toBe('password');
@@ -189,8 +214,8 @@ it('requires the existing authenticator when Supabase rejects an AAL1 password c
   expect(await screen.findByText(/requires its authenticator/)).toBeInTheDocument();
   expect(screen.getByText(/Another password email will not bypass MFA/)).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText('Authenticator code'), '123456');
-  await userEvent.click(screen.getByRole('button', { name: 'Save password' }));
-  expect(await screen.findByRole('status')).toHaveTextContent('Password saved');
+  await userEvent.click(screen.getByRole('button', { name: 'Update Password' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Password successfully updated');
   expect(auth.mfa.challenge).toHaveBeenCalledExactlyOnceWith({ factorId: 'factor-1' });
   expect(auth.mfa.verify).toHaveBeenCalledExactlyOnceWith({ factorId: 'factor-1', challengeId: 'challenge-1', code: '123456' });
   expect(auth.verifyOtp).toHaveBeenCalledTimes(1);

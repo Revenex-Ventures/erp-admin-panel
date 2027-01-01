@@ -25,13 +25,13 @@ function accountLinkMessage(link: AccountCallback | null): string {
   return INVALID_LINK;
 }
 
-function AccountCard({ title, children, showWebSignIn = true }: { title: string; children: ReactNode; showWebSignIn?: boolean }) {
+function AccountCard({ title, children, showWebSignIn = true, completed = false }: { title: string; children: ReactNode; showWebSignIn?: boolean; completed?: boolean }) {
   return (
     <div className="login-wrap">
       <main className="login-card">
         <h1>{title}</h1>
         {children}
-        {showWebSignIn && <p><a href="/login">Go to sign-in</a></p>}
+        {showWebSignIn && <p><a href="/login">{completed ? 'Continue to Sign In' : 'Go to sign-in'}</a></p>}
       </main>
     </div>
   );
@@ -95,6 +95,8 @@ function withoutSecret(link: AccountCallback): AccountCallback {
 export function AccountLink() {
   const [link, setLink] = useState<AccountCallback | null>(() => readAccountCallback(window.location.hash, window.location.search));
   const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('');
+  const [verifiedEmail, setVerifiedEmail] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
@@ -138,6 +140,29 @@ export function AccountLink() {
     return null;
   }
 
+  async function verifyAccount(event: FormEvent) {
+    event.preventDefault();
+    if (busy || !link || link.kind === 'error') return;
+    setBusy(true);
+    setError(null);
+    try {
+      const auth = (client.current ??= createAccountLinkClient()).auth;
+      const userId = account.current ?? await verify(auth);
+      if (!userId) { setLink(null); return; }
+      const { data: current, error: userError } = await auth.getUser();
+      if (userError || !current.user || current.user.id !== userId) { setLink(null); return; }
+      account.current = userId;
+      if (!current.user.email || current.user.email.toLowerCase() !== email.trim().toLowerCase()) {
+        setError('Enter the registered email address for this recovery link.');
+        return;
+      }
+      setVerifiedEmail(current.user.email);
+      setLink(withoutSecret(link));
+    } catch {
+      setError('The account service could not verify this link. Check your connection and try again.');
+    } finally { if (mounted.current) setBusy(false); }
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -150,19 +175,11 @@ export function AccountLink() {
     setError(null);
     try {
       const auth = (client.current ??= createAccountLinkClient()).auth;
-      if (!account.current) {
-        const userId = await verify(auth);
-        if (!userId) {
-          setLink(null);
-          return;
-        }
-        account.current = userId;
-        setLink(withoutSecret(link));
-      }
+      if (!account.current || !verifiedEmail) return;
       if (!mounted.current) return;
       const { data: current } = await auth.getUser();
       if (!mounted.current) return;
-      if (!current.user || current.user.id !== account.current) {
+      if (!current.user || current.user.id !== account.current || current.user.email?.toLowerCase() !== verifiedEmail.toLowerCase()) {
         setLink(null);
         return;
       }
@@ -222,15 +239,26 @@ export function AccountLink() {
     : 'Set your account password';
 
   return (
-    <AccountCard title={title} showWebSignIn={!saved || !androidOnly}>
+    <AccountCard title={title} showWebSignIn={!saved || !androidOnly} completed={saved}>
       {saved ? <p role="status">{androidOnly
-        ? 'Password saved. Sign in using the Revenex Android app.'
-        : 'Password saved. Sign in to your school portal with your new password.'}</p> :
+        ? 'Password successfully updated. Sign in using the Revenex Android app.'
+        : 'Password successfully updated. Sign in to your school portal with your new password.'}</p> :
         !link || link.kind === 'error' ? <>
           <ErrorBox message={accountLinkMessage(link)} />
           <InlineResetForm buttonLabel="Send new reset link" />
-        </> : (
+        </> : !verifiedEmail ? (
+          <form onSubmit={verifyAccount}>
+            <h2>Verify your account</h2>
+            <p>Enter the registered email address associated with this link.</p>
+            <ErrorBox message={error} />
+            <div className="field"><label htmlFor="account-email">Email address</label>
+              <input id="account-email" type="email" autoComplete="email" required value={email}
+                onChange={(event) => setEmail(event.target.value)} disabled={busy} /></div>
+            <button className="btn primary" disabled={busy || !envConfigured}>{busy ? 'Verifying…' : 'Set Password'}</button>
+          </form>
+        ) : (
           <form onSubmit={save}>
+            <p role="status">Account verified: {verifiedEmail}</p>
             <ErrorBox message={error} />
             <div className="field">
               <label htmlFor="account-password">New password</label>
@@ -266,7 +294,7 @@ export function AccountLink() {
                 value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ''))} disabled={busy} required />
               <p className="hint">If this authenticator is lost, a different verified school administrator must reset it. Another password email will not bypass MFA.</p>
             </div>}
-            <button className="btn primary" disabled={busy || !envConfigured}>{busy ? 'Saving…' : 'Save password'}</button>
+            <button className="btn primary" disabled={busy || !envConfigured}>{busy ? 'Saving…' : 'Update Password'}</button>
           </form>
         )}
     </AccountCard>
