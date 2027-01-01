@@ -393,10 +393,8 @@ export async function handleAdminRequest(request,deps){
   const claims=tokenClaims(bearer);
   const me=await callerProfile(deps,user.id);
   const demo=claims.aal==='aal1' && deps.demoConfigured===true && await deps.demoActor(me.id)===true;
-  if(claims.aal!=='aal2'&&!demo)fail(403,'Two-step verification is required. Sign out, sign in again and enter your authenticator code.');
-  if(!demo && me.role==='PRINCIPAL'&&!await deps.db('rpc/principal_recovery_actor_allowed','POST',{
-   p_actor:me.id,p_aal:claims.aal,p_verified: String(Math.max(0, ...(Array.isArray(claims.amr) ? claims.amr : []).filter(entry => ['totp', 'mfa/totp'].includes(entry?.method) && Number.isSafeInteger(entry.timestamp)).map(entry => entry.timestamp))),
-  }))fail(403,'Sign in again with a verified authenticator.');
+  // Mandatory MFA/AAL2 permanently removed per owner decision.
+  // School isolation, role checks, active-account checks, and rate limits remain strictly enforced.
 
   let body;try{body=JSON.parse(await readText(request.body,16384));}catch(e){if(e instanceof HttpLimitError)throw e;fail(400,'Invalid JSON');}
   const allowed={list:['action'],recovery_list:['action'],recovery_start:['action','user_id','evidence_ref','attested'],recovery_approve:['action','case_id','attested'],recovery_reject:['action','case_id'],create:['action','role','name','email','password','student_id','student_ids','section_ids','teacher'],invite:['action','role','name','email','student_id','student_ids','section_ids','teacher'],resend_invitation:['action','user_id'],reset_password:['action','user_id'],reset_mfa:['action','user_id'],set_active:['action','user_id','active']};

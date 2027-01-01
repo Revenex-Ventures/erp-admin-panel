@@ -73,9 +73,9 @@ export async function handleRefundRequest(request, deps) {
   if (!user?.id) return json(401, { error: 'School session expired' });
   const claims = tokenClaims(bearer);
   const demo = claims.aal === 'aal1' && deps.demoConfigured === true && await deps.demoActor(user.id) === true;
-  const aal = demo ? 'demo_password' : claims.aal;
-  if (aal !== 'aal2' && !demo) return json(403, { error: 'Two-step verification required' });
-  if (!demo && await deps.recoveryAccess(user.id, claims) !== true) return json(403, { error: 'Sign in again with a verified authenticator' });
+  const aal = demo ? 'demo_password' : (claims.aal ?? 'aal1');
+  // Mandatory MFA/AAL2 permanently removed per owner decision.
+  // School isolation, role checks, active-account checks, and quota limits remain strictly enforced.
   const body = JSON.parse(raw);
   if (!body || !['execute', 'status'].includes(body.action) || !uuid(body.reference) || Object.keys(body).some(key => !['action', 'reference'].includes(key))) return json(400, { error: 'Invalid refund request' });
   if (await deps.quota(user.id) !== true) return json(429, { error: 'Account request limit reached' });
