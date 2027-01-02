@@ -1,3 +1,4 @@
+import { openDocument } from '../lib/openDocument';
 import { useState } from 'react';
 import { useAuth } from '../auth';
 import * as api from '../api';
@@ -53,7 +54,7 @@ export default function Documents() {
   }
   async function download(f: FileMeta) {
     setError(null);
-    try { window.open(await api.getSignedDocumentUrl(f.object_path), '_blank', 'noopener'); }
+    try { await openDocument(f.object_path); }
     catch (err) { setError((err as Error).message); }
   }
   async function remove() {
@@ -88,16 +89,16 @@ export default function Documents() {
       <Card title={`Documents (${rows.length})`}>
         {rows.length === 0 ? <Empty>No documents match.</Empty> : (
           <>
-            <table className="data">
+            <table className="data stack-mobile document-list">
               <thead><tr><th>Name</th><th>Type</th><th style={{ textAlign: 'right' }}>Size</th><th>Owner</th><th /></tr></thead>
               <tbody>
                 {shown.map((f) => (
                   <tr key={f.id}>
-                    <td>{f.name}{isAttached(f) ? <span className="muted"> (admission document)</span> : null}</td>
-                    <td className="muted">{api.DOCUMENT_TYPES[f.mime_type] ?? f.mime_type}</td>
-                    <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmtSize(f.size_bytes)}</td>
-                    <td>{names.get(f.owner_id) ?? f.owner_id}</td>
-                    <td className="right">
+                    <td data-label="File">{f.name}{isAttached(f) ? <span className="muted"> (admission document)</span> : null}</td>
+                    <td data-label="Type" className="muted">{api.DOCUMENT_TYPES[f.mime_type] ?? f.mime_type}</td>
+                    <td data-label="Size" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmtSize(f.size_bytes)}</td>
+                    <td data-label="Owner">{names.get(f.owner_id) ?? f.owner_id}</td>
+                    <td className="right sticky-action">
                       <button className="btn small" onClick={() => download(f)}>Open</button>{' '}
                       {isMine(f) && !isAttached(f) && <button className="btn small danger" onClick={() => { setRemoving(f); setError(null); }}>Delete</button>}
                     </td>

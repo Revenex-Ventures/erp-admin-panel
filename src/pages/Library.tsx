@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../auth';
 import * as api from '../api';
 import type { LibraryBook, LibraryLoan } from '../types';
-import { Card, Empty, ErrorBox, Field, Modal, Pager, Pill, Spinner } from '../components/ui';
+import { Card, Empty, ErrorBox, Field, Modal, Pager, Pill, Spinner, useAsync } from '../components/ui';
 import { ReasonDialog, RevisionHistory } from '../components/RecordTools';
 import { usePaged } from '../lib/usePaged';
 
@@ -23,6 +23,8 @@ export default function Library() {
   const [removing, setRemoving] = useState<LibraryBook | null>(null);
   const [history, setHistory] = useState<LibraryBook | null>(null);
   const [loanBook, setLoanBook] = useState<LibraryBook | null>(null);
+  const students = useAsync(() => loanBook ? api.listStudents(ctx) : Promise.resolve([]),
+    [ctx.schoolId, ctx.sessionId, loanBook?.id]);
   const [loans, setLoans] = useState<LibraryLoan[]>([]);
   const [loanForm, setLoanForm] = useState({ borrowerName: '', studentId: '', dueDate: '', note: '' });
   const [loanLoading, setLoanLoading] = useState(false);
@@ -215,8 +217,20 @@ export default function Library() {
         <Modal title={`Issue / Return: ${loanBook.payload.title ?? loanBook.id}`} onClose={() => setLoanBook(null)}>
           <form onSubmit={submitIssue}>
             <div className="form-grid">
-              <Field label="Borrower name"><input maxLength={120} required value={loanForm.borrowerName} onChange={(e) => setLoanForm({ ...loanForm, borrowerName: e.target.value })} placeholder="Student or staff name" /></Field>
-              <Field label="Student ID (optional)"><input maxLength={80} value={loanForm.studentId} onChange={(e) => setLoanForm({ ...loanForm, studentId: e.target.value })} /></Field>
+              <Field label="Borrower name"><input maxLength={120} required readOnly={!!loanForm.studentId} value={loanForm.borrowerName} onChange={(e) => setLoanForm({ ...loanForm, borrowerName: e.target.value })} placeholder="Student or staff name" /></Field>
+              <Field label="Student (optional)">
+                <select value={loanForm.studentId} disabled={students.loading || !!students.error}
+                  onChange={e => {
+                    const student = students.data?.find(s => s.id === e.target.value);
+                    setLoanForm({ ...loanForm, studentId: student?.id ?? '', borrowerName: student?.payload.name ?? '' });
+                  }}>
+                  <option value="">No linked student</option>
+                  {students.data?.map(s => <option key={s.id} value={s.id}>
+                    {s.payload.name} · {s.payload.admissionNumber} · {s.payload.classGrade}-{s.payload.division}
+                  </option>)}
+                </select>
+              </Field>
+              {students.error && <ErrorBox message="Could not load students. Reopen this book to retry." />}
               <Field label="Due date (optional)"><input type="date" value={loanForm.dueDate} onChange={(e) => setLoanForm({ ...loanForm, dueDate: e.target.value })} /></Field>
               <Field label="Note (optional)"><input maxLength={500} value={loanForm.note} onChange={(e) => setLoanForm({ ...loanForm, note: e.target.value })} /></Field>
             </div>

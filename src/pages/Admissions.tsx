@@ -1,3 +1,4 @@
+import StudentDocuments from '../components/StudentDocuments';
 import React, { useMemo, useState } from 'react';
 import { useAuth } from '../auth';
 import * as api from '../api';
@@ -49,6 +50,7 @@ function StudentRoster() {
   const [query, setQuery] = useState('');
   const [sectionFilter, setSectionFilter] = useState('');
   const [enrolling, setEnrolling] = useState(false);
+  const [documentsFor, setDocumentsFor] = useState<Student | null>(null);
   const [editing, setEditing] = useState<Student | null>(null);
   const [removing, setRemoving] = useState<Student | null>(null);
   const [form, setForm] = useState({ ...EMPTY_FORM });
@@ -183,19 +185,21 @@ function StudentRoster() {
         </button>
       </div>
 
+      <p className="muted">For admission documents, upload files in Applications before enrollment. Quick enrollment skips document collection.</p>
       <Card title={`Students (${filtered.length})`}>
         {filtered.length === 0 ? <Empty>No students match.</Empty> : (
-          <table className="data">
+          <table className="data stack-mobile document-list">
             <thead><tr><th>Name</th><th>Admission no.</th><th>Class</th><th>Parent</th><th>Status</th><th /></tr></thead>
             <tbody>
               {filtered.map((s) => (
                 <tr key={s.id}>
-                  <td>{s.payload.name}</td>
-                  <td>{s.payload.admissionNumber}</td>
-                  <td>{s.payload.classGrade}-{s.payload.division}</td>
-                  <td>{s.payload.parentName}<div className="muted" style={{ fontSize: 12 }}>{s.payload.parentPhone}</div></td>
-                  <td><Pill tone={statusTone(s.payload.status ?? 'ACTIVE')}>{s.payload.status ?? 'ACTIVE'}</Pill></td>
-                  <td className="right">
+                  <td data-label="Name">{s.payload.name}</td>
+                  <td data-label="Admission no.">{s.payload.admissionNumber}</td>
+                  <td data-label="Class">{s.payload.classGrade}-{s.payload.division}</td>
+                  <td data-label="Parent">{s.payload.parentName}<div className="muted" style={{ fontSize: 12 }}>{s.payload.parentPhone}</div></td>
+                  <td data-label="Status"><Pill tone={statusTone(s.payload.status ?? 'ACTIVE')}>{s.payload.status ?? 'ACTIVE'}</Pill></td>
+                  <td className="right sticky-action">
+                    <button className="btn small" onClick={() => setDocumentsFor(s)}>Documents</button>{' '}
                     <button className="btn small" onClick={() => {
                       setEditing(s);
                       setForm({
@@ -216,6 +220,7 @@ function StudentRoster() {
         )}
       </Card>
 
+      {documentsFor && <StudentDocuments ctx={ctx} student={documentsFor} onClose={() => setDocumentsFor(null)} />}
       {enrolling && (
         <Modal title="Enroll a new student" onClose={() => setEnrolling(false)} wide>
           <Field label="Section">

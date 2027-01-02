@@ -792,6 +792,14 @@ export async function listAdmissions(ctx: Ctx): Promise<AdmissionApplication[]> 
   return (data ?? []) as AdmissionApplication[];
 }
 
+export async function listEnrolledDocuments(ctx: Ctx, studentId: string) {
+  const { data, error } = await scoped('admission_applications', ctx)
+    .eq('student_id', studentId).eq('status', 'ENROLLED');
+  if (error) throw error;
+  const applications = (data ?? []) as AdmissionApplication[];
+  return (await Promise.all(applications.map(a => listAdmissionDocuments(ctx, a.id)))).flat();
+}
+
 export async function listAdmissionDocuments(ctx: Ctx, applicationId: string): Promise<(AdmissionDocument & { file?: FileMeta })[]> {
   const { data, error } = await scoped('admission_documents', ctx).eq('application_id', applicationId).order('created_at');
   if (error) throw error;

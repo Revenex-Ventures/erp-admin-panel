@@ -1144,3 +1144,15 @@ a.side-link.active {
 .role-portal-card nav .active {
   font-weight: 700;
 }
+
+.document-name, table.document-list td[data-label] {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+li.document-name { margin-block: 12px; }
+.admission-print { display: none; }
+@media print {
+  body:has(> .admission-print) > :not(.admission-print) { display: none !important; }
+  body > .admission-print { display: block; color: black; }
+  .admission-print li { break-inside: avoid; }
+}

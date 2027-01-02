@@ -1,3 +1,4 @@
+import { openDocument } from '../lib/openDocument';
 import React, { useMemo, useState } from 'react';
 import * as api from '../api';
 import type {
@@ -265,7 +266,7 @@ function ApplicationDetail({ app, ctx, userId, sections, parents, busy, error, n
   }
   async function open(path?: string) {
     if (!path) return;
-    try { window.open(await api.getSignedDocumentUrl(path), '_blank', 'noopener'); }
+    try { await openDocument(path); }
     catch (err) { setLocalError((err as Error).message); }
   }
 
@@ -288,12 +289,12 @@ function ApplicationDetail({ app, ctx, userId, sections, parents, busy, error, n
       {app.verification_remark && <p><strong>Reviewer remark</strong><br />{app.verification_remark}</p>}
 
       <h4>Documents</h4>
-      {docs.loading ? <Spinner /> : (docs.data ?? []).length === 0 ? <p className="muted">No documents attached.</p> : (
+      {docs.loading ? <Spinner /> : docs.error ? <ErrorBox message={docs.error} /> : (docs.data ?? []).length === 0 ? <p className="muted">No documents attached.</p> : (
         <table className="data">
           <tbody>
             {(docs.data ?? []).map((d) => (
               <tr key={d.id}>
-                <td>{LABEL(d.category)}</td><td>{d.file?.name ?? d.file_id}</td>
+                <td>{LABEL(d.category)}</td><td className="document-name">{d.file?.name ?? d.file_id}</td>
                 <td className="right">
                   <button className="btn small" onClick={() => open(d.file?.object_path)}>View</button>{' '}
                   {!closed && <button className="btn small danger" disabled={busy} onClick={() => run(() => api.removeAdmissionDocument(d.id), 'Document removed.').then(() => docs.reload())}>Remove</button>}
