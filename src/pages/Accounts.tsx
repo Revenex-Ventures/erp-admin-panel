@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../auth';
 import * as api from '../api';
-import PrincipalRecovery from '../components/PrincipalRecovery';
 import { Card, Empty, ErrorBox, Field, Modal, Pill, Spinner, useAsync } from '../components/ui';
 import type { AdminAccountResult, Profile } from '../types';
 
@@ -49,7 +48,6 @@ export default function Accounts() {
     return { students, sections, classes, subjects };
   }, [ctx.schoolId, ctx.sessionId]);
 
-  const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [delivery, setDelivery] = useState<'invite' | 'create'>('invite');
   const [name, setName] = useState('');
@@ -65,7 +63,6 @@ export default function Accounts() {
   const [sectionIds, setSectionIds] = useState<string[]>([]);
   const [inviteTarget, setInviteTarget] = useState<Profile | null>(null);
   const [resetTarget, setResetTarget] = useState<Profile | null>(null);
-  const [resetMfaTarget, setResetMfaTarget] = useState<Profile | null>(null);
   const [deactivateTarget, setDeactivateTarget] = useState<Profile | null>(null);
   const [reactivateTarget, setReactivateTarget] = useState<Profile | null>(null);
   const [tempPassword, setTempPassword] = useState<string | null>(null);
@@ -137,9 +134,6 @@ export default function Accounts() {
           </select>
         </Field>
         <div className="spacer" />
-        {profile?.role === 'ADMIN' && (
-          <button className="btn secondary" onClick={() => setRecoveryOpen(true)}>Principal MFA recovery</button>
-        )}
         <button className="btn primary" onClick={() => { setCreating(true); setActionError(null); setNotice(null); }}>New account</button>
       </div>
       <p className="muted" style={{ fontSize: 13 }}>
@@ -147,7 +141,7 @@ export default function Accounts() {
         access to the school app and its data immediately. Temporary passwords are shown once.
       </p>
       {notice && <p className="hint" role="status">{notice}</p>}
-      {actionError && !creating && !inviteTarget && !resetTarget && !resetMfaTarget && !deactivateTarget && !reactivateTarget && <ErrorBox message={actionError} />}
+      {actionError && !creating && !inviteTarget && !resetTarget && !deactivateTarget && !reactivateTarget && <ErrorBox message={actionError} />}
 
       <Card title={`Login accounts (${visible.length} shown, ${data.length} total, ${active} active)`}>
         {visible.length === 0 ? <Empty>No accounts match.</Empty> : (
@@ -174,9 +168,6 @@ export default function Accounts() {
                                 <button className="btn secondary" onClick={() => { setInviteTarget(p); setActionError(null); }}>Resend invitation</button>
                               )}
                               <button className="btn secondary" onClick={() => { setResetTarget(p); setActionError(null); }}>Reset password</button>
-                              {p.role === 'ADMIN' && (
-                                <button className="btn secondary" onClick={() => { setResetMfaTarget(p); setActionError(null); }}>Reset sign-in security</button>
-                              )}
                               <button className="btn secondary" onClick={() => { setDeactivateTarget(p); setActionError(null); }}>Deactivate</button>
                             </>
                           )}
@@ -190,8 +181,6 @@ export default function Accounts() {
           </table>
         )}
       </Card>
-
-      {recoveryOpen && <PrincipalRecovery profiles={data} actorId={profile!.id} onClose={() => setRecoveryOpen(false)} />}
 
       {creating && (
         <Modal title="New login account" onClose={() => { setCreating(false); setTempPassword(null); }} wide>
@@ -282,22 +271,6 @@ export default function Accounts() {
               </div>
             </div>
           )}
-        </Modal>
-      )}
-
-      {resetMfaTarget && (
-        <Modal title={`Reset sign-in security - ${resetMfaTarget.name}`} onClose={() => setResetMfaTarget(null)}>
-          <div>
-            <p>Remove every authenticator app registered for <strong>{resetMfaTarget.name}</strong> ({resetMfaTarget.email})?
-            Use this only when they lost the device holding their authenticator. They keep their password and will
-            set up a new authenticator at the next sign-in. This does not change their password.</p>
-            {actionError && <ErrorBox message={actionError} />}
-            <div className="modal-actions">
-              <button className="btn secondary" onClick={() => setResetMfaTarget(null)}>Cancel</button>
-              <button className="btn" disabled={busy}
-                onClick={() => run(() => api.adminResetMfa(resetMfaTarget.id), () => {}, () => setResetMfaTarget(null), 'Sign-in security reset. The account will set up a new authenticator at next sign-in.')}>{busy ? 'Resetting...' : 'Reset sign-in security'}</button>
-            </div>
-          </div>
         </Modal>
       )}
 

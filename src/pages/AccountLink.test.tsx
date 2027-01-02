@@ -200,23 +200,15 @@ it('lets the recipient reveal and hide each password entry independently', async
   expect(confirmation.type).toBe('text');
 });
 
-it('requires the existing authenticator when Supabase rejects an AAL1 password change', async () => {
+it('never shows an authenticator challenge when password update returns insufficient_aal', async () => {
   window.location.hash = `type=recovery&token_hash=${token}`;
   auth.verifyOtp.mockResolvedValue({ data: { session: {}, user }, error: null });
   auth.getUser.mockResolvedValue({ data: { user } });
-  auth.updateUser.mockResolvedValueOnce({ data: { user: null }, error: { code: 'insufficient_aal', status: 401 } })
-    .mockResolvedValueOnce({ data: { user }, error: null });
-  auth.mfa.listFactors.mockResolvedValue({ data: { totp: [{ id: 'factor-1', status: 'verified' }] }, error: null });
-  auth.mfa.challenge.mockResolvedValue({ data: { id: 'challenge-1' }, error: null });
-  auth.mfa.verify.mockResolvedValue({ data: {}, error: null });
+  auth.updateUser.mockResolvedValueOnce({ data: { user: null }, error: { code: 'insufficient_aal', status: 401 } });
   render(<MemoryRouter><AccountLink /></MemoryRouter>);
   await fill();
-  expect(await screen.findByText(/requires its authenticator/)).toBeInTheDocument();
-  expect(screen.getByText(/Another password email will not bypass MFA/)).toBeInTheDocument();
-  await userEvent.type(screen.getByLabelText('Authenticator code'), '123456');
-  await userEvent.click(screen.getByRole('button', { name: 'Update Password' }));
-  expect(await screen.findByRole('status')).toHaveTextContent('Password successfully updated');
-  expect(auth.mfa.challenge).toHaveBeenCalledExactlyOnceWith({ factorId: 'factor-1' });
-  expect(auth.mfa.verify).toHaveBeenCalledExactlyOnceWith({ factorId: 'factor-1', challengeId: 'challenge-1', code: '123456' });
-  expect(auth.verifyOtp).toHaveBeenCalledTimes(1);
+  expect(await screen.findByText(/legacy factor attached/i)).toBeInTheDocument();
+  expect(screen.queryByLabelText('Authenticator code')).not.toBeInTheDocument();
+  expect(auth.mfa.challenge).not.toHaveBeenCalled();
+  expect(auth.mfa.verify).not.toHaveBeenCalled();
 });

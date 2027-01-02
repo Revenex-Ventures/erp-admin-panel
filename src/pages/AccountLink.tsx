@@ -10,7 +10,7 @@ const PKCE_LINK = 'Open this link in the browser you used to request it, or requ
 function passwordUpdateMessage(error: { code?: string; status?: number } | null): string {
   if (error?.code === 'weak_password') return 'This password does not meet the account policy. Use a unique password of at least 8 characters with letters, numbers and a symbol, then try again on this page.';
   if (error?.code === 'same_password') return 'Choose a password different from the previous one and try again on this page.';
-  if (error?.code === 'insufficient_aal') return 'This account requires its authenticator before the password can be changed. If it is lost, ask another verified school administrator to reset the authenticator.';
+  if (error?.code === 'insufficient_aal') return 'The password update was rejected by the account server because this account still has a legacy factor attached. Contact support to clear it.';
   if (error?.code === 'reauthentication_needed' || error?.code === 'session_not_found') {
     return 'The recovery session is no longer valid. Request a new reset email and open its link in this browser.';
   }
@@ -114,8 +114,6 @@ export function AccountLink() {
   const [confirmation, setConfirmation] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
-  const [factorId, setFactorId] = useState<string | null>(null);
-  const [mfaCode, setMfaCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [androidOnly, setAndroidOnly] = useState(false);
@@ -197,31 +195,8 @@ export function AccountLink() {
         setLink(null);
         return;
       }
-      if (factorId) {
-        if (!/^[0-9]{6}$/.test(mfaCode)) {
-          setError('Enter the six-digit code from this account’s authenticator.');
-          return;
-        }
-        const { data: challenge, error: challengeError } = await auth.mfa.challenge({ factorId });
-        if (challengeError || !challenge) {
-          setError('Could not start authenticator verification. Try again or contact your school administrator.');
-          return;
-        }
-        const { error: factorError } = await auth.mfa.verify({ factorId, challengeId: challenge.id, code: mfaCode });
-        setMfaCode('');
-        if (factorError) {
-          setError('Authenticator code was not accepted. Enter the current code and try again.');
-          return;
-        }
-        setFactorId(null);
-      }
       const { data, error: updateError } = await auth.updateUser({ password });
       if (updateError || data.user?.id !== account.current) {
-        if (updateError?.code === 'insufficient_aal') {
-          const { data: factors, error: listError } = await auth.mfa.listFactors();
-          const totp = factors?.totp?.find((factor) => factor.status === 'verified');
-          if (!listError && totp) setFactorId(totp.id);
-        }
         setError(passwordUpdateMessage(updateError));
         return;
       }
@@ -314,12 +289,6 @@ export function AccountLink() {
                 </button>
               </div>
             </div>
-            {factorId && <div className="field">
-              <label htmlFor="account-mfa-code">Authenticator code</label>
-              <input id="account-mfa-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}
-                value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ''))} disabled={busy} required />
-              <p className="hint">If this authenticator is lost, a different verified school administrator must reset it. Another password email will not bypass MFA.</p>
-            </div>}
             <button className="btn primary" disabled={busy || !envConfigured}>{busy ? 'Saving…' : 'Update Password'}</button>
           </form>
         )}

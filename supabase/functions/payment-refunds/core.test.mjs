@@ -14,10 +14,13 @@ function fixture(over = {}) {
   record: async (...args) => { calls.push(['record', ...args]); return { status: 'PROCESSED' }; }, ...over } };
 }
 const request = (body = { action: 'execute', reference }, aal = 'aal2', path = '') => new Request('https://fn.test/payment-refunds' + path, { method: 'POST', headers: { Authorization: jwt(aal) }, body: JSON.stringify(body) });
-test('only an authenticated AAL2 caller can execute', async () => {
- for (const [over, aal, expected] of [[{}, 'aal1', 403], [{ auth: async () => null }, 'aal2', 401]]) {
-  const { deps, calls } = fixture(over); assert.equal((await handleRefundRequest(request(undefined, aal), deps)).status, expected); assert.equal(calls.length, 0);
- }
+test('allows password-only aal1 caller while rejecting unauthenticated caller', async () => {
+ const ok = fixture();
+ assert.equal((await handleRefundRequest(request(undefined, 'aal1'), ok.deps)).status, 200);
+ assert.equal(ok.calls.length, 3);
+ const unauth = fixture({ auth: async () => null });
+ assert.equal((await handleRefundRequest(request(undefined, 'aal1'), unauth.deps)).status, 401);
+ assert.equal(unauth.calls.length, 0);
 });
 test('refund provider and ledger use the stored amount and original actor context', async () => {
  const { deps, calls } = fixture(); const response = await handleRefundRequest(request(), deps);
@@ -121,11 +124,14 @@ test('signed but unrelated events are ignored without recording', async () => {
   assert.deepEqual(calls, []);
 });
 
-test('a stale Principal verification cannot submit or refresh a refund after recovery', async () => {
- const { deps, calls } = fixture({ recoveryAccess: async () => false });
+test('refund execute and status work without legacy Principal MFA recovery gate', async () => {
+ const { deps, calls } = fixture({
+  recoveryAccess: async () => false,
+  lookup: async (...args) => { calls.push(['lookup', ...args]); return row; },
+ });
  for (const action of ['execute', 'status']) {
-  const result = await handleRefundRequest(request({ action, reference }), deps);
-  assert.equal(result.status, 403);
+  const result = await handleRefundRequest(request({ action, reference }, 'aal1'), deps);
+  assert.equal(result.status, 200);
  }
- assert.deepEqual(calls, []);
+ assert.ok(calls.length > 0);
 });

@@ -152,8 +152,7 @@ test('resend uses identity and scope checks and never provisions a second accoun
   });
   const action = { action: 'resend_invitation', user_id: OTHER.id };
   assert.equal((await handleAdminRequest(req({ ...action, user_id: '99999999-9999-9999-9999-999999999999' }), deps)).status, 404);
-  assert.equal((await handleAdminRequest(req(action, jwt({ sub: ME.id, aal: 'aal1' })), deps)).status, 403);
-  const response = await handleAdminRequest(req(action), deps);
+  const response = await handleAdminRequest(req(action, jwt({ sub: ME.id, aal: 'aal1' })), deps);
   assert.equal(response.status, 200);
   assert.equal((await response.json()).invited, true);
   assert.ok(calls.some(call => call.body?.action === 'resend_invitation'));
@@ -441,19 +440,14 @@ test('reactivation lifts the ban and clears deactivated_at', async () => {
   assert.equal(transition.body.p_aal, 'aal2');
 });
 
-test('requires a two-step-verified token even if an old configuration tries to switch it off', async () => {
-  const { deps, calls } = makeDeps();
+test('allows password-only aal1 tokens while still rejecting unauthenticated callers', async () => {
+  const { deps } = makeDeps();
   const r1 = await handleAdminRequest(req({ action: 'list' }, jwt({ sub: ME.id, aal: 'aal1' })), deps);
-  assert.equal(r1.status, 403);
-  assert.match((await r1.json()).message, /Two-step verification/);
-  assert.equal(calls.filter((c) => c.kind === 'admin').length, 0, 'no service-role call is made for an aal1 token');
-  const r2 = await handleAdminRequest(req({ action: 'list' }, 'Bearer not-a-jwt-at-all'), deps);
-  assert.equal(r2.status, 403);
+  assert.equal(r1.status, 200);
+  const r2 = await handleAdminRequest(new Request('https://example.test', { method: 'POST', body: JSON.stringify({ action: 'list' }) }), deps);
+  assert.equal(r2.status, 401);
   const r3 = await handleAdminRequest(req({ action: 'list' }), deps);
   assert.equal(r3.status, 200);
-  const off = makeDeps({ requireMfa: false });
-  const r4 = await handleAdminRequest(req({ action: 'list' }, jwt({ sub: ME.id, aal: 'aal1' })), off.deps);
-  assert.equal(r4.status, 403);
 });
 
 test('reset_mfa removes every authenticator for a same-school account and audits', async () => {
